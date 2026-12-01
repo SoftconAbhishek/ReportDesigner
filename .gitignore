@@ -1,0 +1,24 @@
+# Node / Angular
+Frontend/node_modules/
+Frontend/dist/
+Frontend/.angular/
+Frontend/.vite/
+
+# .NET / Visual Studio
+Backend/bin/
+Backend/obj/
+*.user
+*.suo
+.vs/
+
+# Runtime / Test Output / Logs
+TestOutput/
+App_Data/trace.txt
+App_Data/startup_error.txt
+App_Data/Versions/
+App_Data/Drafts/
+App_Data/store.json
+
+# OS
+Thumbs.db
+.DS_Store
