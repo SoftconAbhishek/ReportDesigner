@@ -2733,12 +2733,20 @@ export class App {
 
     if (colHdrSec && primaryDetailSec) {
       const hdrCols = colHdrSec.Items.filter(i => i.ObjectType !== 'Line' && !i.Hidden).sort((a, b) => a.LeftIn - b.LeftIn);
+      const allDetCandidates: { det: RdlTextboxModel; sec: RdlSectionModel }[] = [];
+      for (const ds of detailSecs) {
+        for (const it of ds.Items) {
+          if (it.ObjectType !== 'Line' && !it.Hidden) {
+            allDetCandidates.push({ det: it, sec: ds });
+          }
+        }
+      }
       const detCols = primaryDetailSec.Items.filter(i => i.ObjectType !== 'Line' && !i.Hidden).sort((a, b) => a.LeftIn - b.LeftIn);
 
-      if (hdrCols.length > 0 && detCols.length > 0) {
+      if (hdrCols.length > 0 && allDetCandidates.length > 0) {
         let curX = leftMargin;
         const hdrTop = Math.max(0.05, Math.round((hdrCols[0].TopIn || 0.06) * 20) / 20);
-        const detTop = Math.max(0.04, Math.round((detCols[0].TopIn || 0.05) * 20) / 20);
+        const detTop = Math.max(0.04, Math.round(((detCols[0]?.TopIn || allDetCandidates[0].det.TopIn) || 0.05) * 20) / 20);
         const usedDet = new Set<RdlTextboxModel>();
 
         const normTokens = (s: string): string[] =>
@@ -2750,35 +2758,93 @@ export class App {
             .replace(/\bcom(\d*)\b/g, 'comm$1')
             .replace(/\bded\b/g, 'deduction')
             .split(/[^a-z0-9]+/)
-            .filter(t => t.length >= 2 && !['agc', 'rpt', 'fo', 'txt', 'fld'].includes(t));
+            .filter(t => t.length >= 2 && !['agc', 'rpt', 'fo', 'txt', 'fld', 'ru'].includes(t));
 
-        // Pair each Header label to its best matching Detail field (by keyword + horizontal proximity)
-        const pairs: { h: RdlTextboxModel; det: RdlTextboxModel | null }[] = [];
+        // Pass 1: Global best keyword matches across ALL Details sections (e.g., Sr. <-> Ru Sr No, Name <-> Ad Name)
+        const pairedByHeader = new Map<RdlTextboxModel, { det: RdlTextboxModel; sec: RdlSectionModel } | null>();
+        const scoredEdges: { h: RdlTextboxModel; cand: { det: RdlTextboxModel; sec: RdlSectionModel }; score: number }[] = [];
         for (const h of hdrCols) {
           const hToks = normTokens(h.Value);
           const hCenter = h.LeftIn + h.WidthIn / 2;
-          let bestDet: RdlTextboxModel | null = null;
-          let bestScore = -1e9;
-          for (const det of detCols) {
-            if (usedDet.has(det)) continue;
-            const dToks = normTokens(det.Value);
-            let overlap = 0;
+          for (const cand of allDetCandidates) {
+            const dToks = normTokens(cand.det.Value);
+            let exact = 0;
+            let prefix = 0;
             for (const ht of hToks) {
-              if (dToks.some(dt => dt === ht || dt.startsWith(ht) || ht.startsWith(dt))) overlap += 10;
+              if (dToks.includes(ht)) exact++;
+              else if (dToks.some(dt => dt.startsWith(ht) || ht.startsWith(dt))) prefix++;
             }
-            const dist = Math.abs((det.LeftIn + det.WidthIn / 2) - hCenter);
-            const score = overlap - dist * 1.5;
-            if (score > bestScore) {
-              bestScore = score;
-              bestDet = det;
-            }
+            if (exact === 0 && prefix === 0) continue;
+            const extraToks = Math.max(0, dToks.length - exact - prefix);
+            const dist = Math.abs((cand.det.LeftIn + cand.det.WidthIn / 2) - hCenter);
+            const score = exact * 14 + prefix * 8 - extraToks * 2.5 - dist * 0.4;
+            scoredEdges.push({ h, cand, score });
           }
-          if (bestDet) usedDet.add(bestDet);
-          pairs.push({ h, det: bestDet });
+        }
+        scoredEdges.sort((a, b) => b.score - a.score);
+        for (const edge of scoredEdges) {
+          if (pairedByHeader.has(edge.h) || usedDet.has(edge.cand.det)) continue;
+          pairedByHeader.set(edge.h, edge.cand);
+          usedDet.add(edge.cand.det);
         }
 
-        for (const p of pairs) {
-          const colW = Math.max(0.58, Math.round(Math.max(p.h.WidthIn, p.det?.WidthIn || 0.58) * 100) / 100);
+        // Pass 2: Positional fallback in primaryDetailSec only for headers with no keyword match
+        const pairs: { h: RdlTextboxModel; det: RdlTextboxModel | null }[] = [];
+        for (const h of hdrCols) {
+          let chosen = pairedByHeader.get(h) || null;
+          if (!chosen) {
+            const hCenter = h.LeftIn + h.WidthIn / 2;
+            let bestDist = Infinity;
+            for (const cand of allDetCandidates) {
+              if (cand.sec !== primaryDetailSec || usedDet.has(cand.det)) continue;
+              const dist = Math.abs((cand.det.LeftIn + cand.det.WidthIn / 2) - hCenter);
+              if (dist < bestDist) {
+                bestDist = dist;
+                chosen = cand;
+              }
+            }
+            if (chosen) usedDet.add(chosen.det);
+          }
+          if (chosen && chosen.sec !== primaryDetailSec) {
+            chosen.sec.Items = chosen.sec.Items.filter(i => i !== chosen!.det);
+            primaryDetailSec.Items.push(chosen.det);
+            chosen.det.SectionName = primaryDetailSec.Name;
+          }
+          pairs.push({ h, det: chosen ? chosen.det : null });
+        }
+
+        const pw = parseFloat(d.PageSetup?.PageWidth || '') || 8.5;
+        const ml = parseFloat(d.PageSetup?.LeftMargin || '') || 0.25;
+        const mr = parseFloat(d.PageSetup?.RightMargin || '') || 0.25;
+        const maxPageRight = Math.max(6.8, pw - ml - mr);
+
+        const rawWidths = pairs.map(p => {
+          const val = (p.det?.Value || '').replace(/[{@}]/g, '').trim();
+          const ttxMeta = d.TtxFields?.find(tf => tf.Name.toLowerCase() === val.toLowerCase());
+          const ttxLen = ttxMeta?.Length ? parseInt(ttxMeta.Length, 10) : 0;
+          const isShort = /\b(sr|no|code|id|qty|tax|rate|amt|date|dt|pin|zip)\b/i.test(`${val} ${p.h.Value}`);
+          const isWide = /\b(name|addr|address|desc|remark|narration|company|party|group|email)\b/i.test(`${val} ${p.h.Value}`);
+          const baseW = Math.max(p.h.WidthIn, p.det?.WidthIn || 0.45);
+          const minNeeded = isShort ? 0.45 : (isWide ? Math.max(1.1, Math.min(2.2, (ttxLen || 30) * 0.045)) : 0.7);
+          return { baseW: Math.max(0.45, Math.round(baseW * 100) / 100), minW: isShort ? 0.42 : (isWide ? 0.95 : 0.55), targetW: Math.max(baseW, minNeeded) };
+        });
+        const totalGap = gap * Math.max(0, pairs.length - 1);
+        const rawSum = rawWidths.reduce((a, b) => a + b.baseW, 0);
+        const availForCols = Math.max(2, maxPageRight - leftMargin - totalGap);
+        const minSum = rawWidths.reduce((a, b) => a + b.minW, 0);
+        const slackAvail = Math.max(0, availForCols - minSum);
+        const slackDesired = Math.max(0.01, rawWidths.reduce((a, b) => a + Math.max(0, b.targetW - b.minW), 0));
+
+        for (let idx = 0; idx < pairs.length; idx++) {
+          const p = pairs[idx];
+          const wSpec = rawWidths[idx];
+          let colW = wSpec.baseW;
+          if (rawSum > availForCols) {
+            // Distribute available space above each column's semantic minimum so wide fields keep priority
+            const share = Math.max(0, wSpec.targetW - wSpec.minW) / slackDesired;
+            colW = Math.round((wSpec.minW + slackAvail * share) * 100) / 100;
+            if (p.det && colW < wSpec.baseW) p.det.CanGrow = true;
+          }
           const isNum = this.isNumericFieldName((p.det?.Value || '') + ' ' + p.h.Value);
           p.h.LeftIn = curX;
           p.h.TopIn = hdrTop;

@@ -2412,9 +2412,16 @@ select:focus {
   color: #991b1b !important;
 }
 
+.canvas-area {
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+}
+
 .canvas-status-bar {
   position: sticky;
   bottom: 0;
+  width: 100%;
   margin-top: 10px;
   padding: 6px 12px;
   background: rgba(255, 255, 255, 0.94);
