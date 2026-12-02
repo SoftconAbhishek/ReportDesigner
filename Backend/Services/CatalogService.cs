@@ -181,26 +181,35 @@ ORDER BY rc.Rep_Desc, rct.Rct_Order, rct.Rct_No;";
 
         public List<TtxFieldModel> ParseTtxFields(string ttxName, List<string> usedFieldNames)
         {
-            var list = new List<TtxFieldModel>();
-            if (string.IsNullOrWhiteSpace(ttxName)) return list;
+            if (string.IsNullOrWhiteSpace(ttxName)) return new List<TtxFieldModel>();
+            var path = ResolveTtxPath(ttxName);
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return new List<TtxFieldModel>();
+            return ParseTtxContent(File.ReadAllText(path), usedFieldNames);
+        }
+
+        private string ResolveTtxPath(string ttxName)
+        {
+            if (string.IsNullOrWhiteSpace(ttxName)) return null;
             EnsureFileIndexes();
-
-            string path = null;
             var direct = Path.Combine(_rptBaseFolder, "Reports", "Reports", ttxName);
-            if (File.Exists(direct)) path = direct;
-            else _ttxFileIndex.TryGetValue(ttxName, out path);
+            if (File.Exists(direct)) return direct;
+            return _ttxFileIndex.TryGetValue(ttxName, out var p) ? p : null;
+        }
 
-            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return list;
-
-            var used = new HashSet<string>(usedFieldNames ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
-            foreach (var line in File.ReadAllLines(path))
+        public List<TtxFieldModel> ParseTtxContent(string content, IEnumerable<string> usedFieldNames)
+        {
+            var list = new List<TtxFieldModel>();
+            if (string.IsNullOrWhiteSpace(content)) return list;
+            var used = new HashSet<string>(usedFieldNames ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+            foreach (var rawLine in content.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
             {
-                if (string.IsNullOrWhiteSpace(line)) continue;
-                var parts = line.Split('\t');
+                if (string.IsNullOrWhiteSpace(rawLine)) continue;
+                var parts = rawLine.Split('\t');
                 if (parts.Length < 2) continue;
                 var name = parts[0].Trim();
                 var dtype = parts[1].Trim();
                 var len = parts.Length >= 3 ? parts[2].Trim() : "";
+                if (string.IsNullOrEmpty(name)) continue;
                 list.Add(new TtxFieldModel
                 {
                     Name = name,
@@ -210,6 +219,76 @@ ORDER BY rc.Rep_Desc, rct.Rct_Order, rct.Rct_No;";
                 });
             }
             return list;
+        }
+
+        public VerifyTtxResponse VerifyTtx(VerifyTtxRequest req, ReportSummary meta)
+        {
+            var ttxName = !string.IsNullOrWhiteSpace(req?.TtxName) ? req.TtxName : (meta?.TtxName ?? "Local.ttx");
+            string content = req?.TtxContent;
+            if (string.IsNullOrWhiteSpace(content) && !string.IsNullOrWhiteSpace(ttxName))
+            {
+                var path = ResolveTtxPath(ttxName);
+                if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                    content = File.ReadAllText(path);
+            }
+
+            if (string.IsNullOrWhiteSpace(content))
+            {
+                return new VerifyTtxResponse
+                {
+                    IsUpToDate = false,
+                    TtxName = ttxName,
+                    Message = "No .TTX schema found on server. Select a local .TTX file from your computer to verify."
+                };
+            }
+
+            var used = req?.UsedFields ?? new List<string>();
+            var parsed = ParseTtxContent(content, used);
+            var currentByName = (req?.CurrentFields ?? new List<TtxFieldModel>())
+                .Where(f => !string.IsNullOrWhiteSpace(f.Name))
+                .GroupBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+            var parsedNames = new HashSet<string>(parsed.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
+            var added = new List<TtxFieldModel>();
+            var changed = new List<string>();
+
+            foreach (var pf in parsed)
+            {
+                if (!currentByName.TryGetValue(pf.Name, out var cf))
+                {
+                    added.Add(pf);
+                }
+                else
+                {
+                    var oldType = (cf.DataType ?? "").Trim();
+                    var newType = (pf.DataType ?? "").Trim();
+                    if (!string.IsNullOrEmpty(oldType) && !string.IsNullOrEmpty(newType) &&
+                        !string.Equals(oldType, newType, StringComparison.OrdinalIgnoreCase))
+                    {
+                        changed.Add($"{pf.Name} ({oldType} → {newType})");
+                    }
+                }
+            }
+
+            var removedUsed = used
+                .Where(u => !string.IsNullOrWhiteSpace(u) && !u.StartsWith("@") && !u.StartsWith("#") && !u.StartsWith("?") && !parsedNames.Contains(u))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            bool upToDate = added.Count == 0 && changed.Count == 0 && removedUsed.Count == 0;
+            return new VerifyTtxResponse
+            {
+                IsUpToDate = upToDate,
+                TtxName = ttxName,
+                Message = upToDate
+                    ? "The database is up to date."
+                    : $"The database file '{ttxName}' has changed: {added.Count} added, {changed.Count} type changed, {removedUsed.Count} missing from report.",
+                ParsedFields = parsed,
+                AddedFields = added,
+                ChangedFields = changed,
+                RemovedUsedFields = removedUsed
+            };
         }
 
         private void EnsureFileIndexes()

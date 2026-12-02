@@ -40,6 +40,7 @@ namespace ReportDesignerAPI.Services
             using (var rd = new CrystalDecisions.CrystalReports.Engine.ReportDocument())
             {
                 rd.Load(rptPath);
+                model.RptVersion = DetectRptVersion(rptPath);
 
                 model.PageSetup.Orientation = rd.PrintOptions.PaperOrientation == PaperOrientation.Landscape
                     ? "Landscape"
@@ -57,6 +58,15 @@ namespace ReportDesignerAPI.Services
                 try
                 {
                     model.SelectionFormula = rd.DataDefinition.RecordSelectionFormula ?? "";
+                    model.GroupSelectionFormula = rd.DataDefinition.GroupSelectionFormula ?? "";
+                    foreach (CrystalDecisions.CrystalReports.Engine.FormulaFieldDefinition ff in rd.DataDefinition.FormulaFields)
+                    {
+                        model.FormulaFields.Add(new FormulaFieldModel
+                        {
+                            Name = ff.Name ?? "",
+                            Text = ff.Text ?? ""
+                        });
+                    }
                     int gIdx = 1;
                     foreach (CrystalDecisions.CrystalReports.Engine.Group grp in rd.DataDefinition.Groups)
                     {
@@ -177,7 +187,11 @@ namespace ReportDesignerAPI.Services
                                     Value = "",
                                     Color = ColorTranslator.ToHtml(line.LineColor),
                                     BackgroundColor = "Transparent",
-                                    BorderStyle = "Solid",
+                                    BorderStyle = line.LineStyle == LineStyle.DashLine ? "Dashed"
+                                                : line.LineStyle == LineStyle.DotLine ? "Dotted"
+                                                : line.LineStyle == LineStyle.NoLine ? "None" : "Solid",
+                                    LineWidthPt = line.LineThickness <= 10 ? 0.5 : Math.Round(line.LineThickness / 20.0, 2),
+                                    MoveToBottom = line.EnableExtendToBottomOfSection,
                                     Hidden = line.ObjectFormat.EnableSuppress
                                 };
                                 secModel.Items.Add(item);
@@ -188,9 +202,514 @@ namespace ReportDesignerAPI.Services
                         model.Sections.Add(secModel);
                     }
                 }
+
+                // Extract full TTX / Database table schema, Parameters, and Running Totals
+                try
+                {
+                    var usedNames = new HashSet<string>(model.AvailableFields, StringComparer.OrdinalIgnoreCase);
+                    if (rd.Database != null && rd.Database.Tables != null)
+                    {
+                        foreach (CrystalDecisions.CrystalReports.Engine.Table tbl in rd.Database.Tables)
+                        {
+                            if (string.IsNullOrEmpty(model.DataSetName) && !string.IsNullOrEmpty(tbl.Name))
+                                model.DataSetName = tbl.Name;
+
+                            if (tbl.Fields == null) continue;
+                            foreach (CrystalDecisions.CrystalReports.Engine.DatabaseFieldDefinition df in tbl.Fields)
+                            {
+                                var fn = df.Name ?? "";
+                                if (string.IsNullOrEmpty(fn)) continue;
+                                if (!model.TtxFields.Any(x => string.Equals(x.Name, fn, StringComparison.OrdinalIgnoreCase)))
+                                {
+                                    model.TtxFields.Add(new TtxFieldModel
+                                    {
+                                        Name = fn,
+                                        DataType = df.ValueType.ToString().Replace("Field", ""),
+                                        Length = "",
+                                        IsUsedInReport = usedNames.Contains(fn)
+                                    });
+                                }
+                                if (!model.AvailableFields.Contains(fn))
+                                    model.AvailableFields.Add(fn);
+                            }
+                        }
+                    }
+
+                    if (rd.DataDefinition?.ParameterFields != null)
+                    {
+                        foreach (CrystalDecisions.CrystalReports.Engine.ParameterFieldDefinition pf in rd.DataDefinition.ParameterFields)
+                        {
+                            var pn = pf.Name ?? "";
+                            if (string.IsNullOrEmpty(pn) || pf.IsLinked()) continue;
+                            if (!model.Parameters.Any(p => string.Equals(p.Name, pn, StringComparison.OrdinalIgnoreCase)))
+                            {
+                                model.Parameters.Add(new ReportParameterModel
+                                {
+                                    Name = pn,
+                                    DataType = pf.ValueType.ToString().Replace("Field", ""),
+                                    PromptText = pf.PromptText ?? pn
+                                });
+                            }
+                        }
+                    }
+
+                    if (rd.DataDefinition?.RunningTotalFields != null)
+                    {
+                        foreach (CrystalDecisions.CrystalReports.Engine.RunningTotalFieldDefinition rt in rd.DataDefinition.RunningTotalFields)
+                        {
+                            var rn = rt.Name ?? "";
+                            if (string.IsNullOrEmpty(rn)) continue;
+                            if (!model.RunningTotals.Any(r => string.Equals(r.Name, rn, StringComparison.OrdinalIgnoreCase)))
+                            {
+                                model.RunningTotals.Add(new RunningTotalModel
+                                {
+                                    Name = rn,
+                                    FieldName = rt.SummarizedField?.Name ?? "",
+                                    SummaryType = rt.Operation.ToString(),
+                                    ResetOn = rt.ResetConditionType.ToString().Contains("Group") ? "Group"
+                                            : rt.ResetConditionType.ToString().Contains("Never") ? "Never" : "Record"
+                                });
+                            }
+                        }
+                    }
+                }
+                catch { }
             }
 
             return model;
+        }
+
+        private static T RunOnSta<T>(Func<T> func)
+        {
+            T result = default(T);
+            Exception captured = null;
+            var t = new System.Threading.Thread(() =>
+            {
+                try { result = func(); }
+                catch (Exception ex) { captured = ex; }
+            });
+            t.SetApartmentState(System.Threading.ApartmentState.STA);
+            t.Start();
+            t.Join();
+            if (captured != null) throw captured;
+            return result;
+        }
+
+        private string DetectRptVersion(string rptPath)
+        {
+            return RunOnSta(() =>
+            {
+                dynamic app = null;
+                dynamic rpt = null;
+                try
+                {
+                    var rdcType = Type.GetTypeFromProgID("CrystalDesignRunTime.Application");
+                    if (rdcType != null)
+                    {
+                        app = Activator.CreateInstance(rdcType);
+                        rpt = app.OpenReport(rptPath);
+                        if (rpt != null) return "8.5";
+                    }
+                }
+                catch { }
+                finally
+                {
+                    try { if (rpt != null) System.Runtime.InteropServices.Marshal.FinalReleaseComObject(rpt); } catch { }
+                    try { if (app != null) System.Runtime.InteropServices.Marshal.FinalReleaseComObject(app); } catch { }
+                }
+                return "10.5+";
+            });
+        }
+
+        private bool TryApplyWithCr85Rdc(string sourceRptPath, RdlDocumentModel model, string tempOut)
+        {
+            return RunOnSta(() =>
+            {
+                var rdcType = Type.GetTypeFromProgID("CrystalDesignRunTime.Application");
+                if (rdcType == null) return false;
+
+                dynamic app = null;
+                dynamic rpt = null;
+                string tempTtxPath = null;
+                try
+                {
+                    app = Activator.CreateInstance(rdcType);
+                    rpt = app.OpenReport(sourceRptPath);
+
+                    if (!string.IsNullOrWhiteSpace(model.UploadedTtxContent))
+                    {
+                        try
+                        {
+                            tempTtxPath = Path.Combine(Path.GetTempPath(), $"poc_ttx_{Guid.NewGuid():N}.ttx");
+                            File.WriteAllText(tempTtxPath, model.UploadedTtxContent);
+                            if ((int)rpt.Database.Tables.Count > 0)
+                            {
+                                rpt.Database.Tables.Item(1).Location = tempTtxPath;
+                                rpt.Database.Verify();
+                            }
+                        }
+                        catch { }
+                    }
+
+                string tableAlias = "Table";
+                try
+                {
+                    if (rpt.Database.Tables.Count > 0)
+                        tableAlias = (string)rpt.Database.Tables.Item(1).Name;
+                }
+                catch { }
+
+                var allItems = model.Sections?.SelectMany(s => s.Items).ToList()
+                               ?? model.Textboxes
+                               ?? new List<RdlTextboxModel>();
+                var existingNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                int secCount = (int)rpt.Sections.Count;
+                for (int si = 1; si <= secCount; si++)
+                {
+                    dynamic sec = rpt.Sections.Item(si);
+                    string secName = "";
+                    try { secName = (string)sec.Name; } catch { }
+
+                    RdlSectionModel secMatch = null;
+                    if (model.Sections != null && si - 1 < model.Sections.Count)
+                        secMatch = model.Sections[si - 1];
+
+                    if (secMatch != null)
+                    {
+                        try
+                        {
+                            sec.Height = Math.Max(200, (int)(secMatch.HeightIn * TwipsPerInch));
+                            sec.Suppress = secMatch.Suppressed;
+                        }
+                        catch { }
+                    }
+
+                    var targetNames = new HashSet<string>(
+                        (secMatch?.Items ?? new List<RdlTextboxModel>()).Select(i => i.Name ?? ""),
+                        StringComparer.OrdinalIgnoreCase);
+
+                    int objCount = (int)sec.ReportObjects.Count;
+                    for (int oi = objCount; oi >= 1; oi--)
+                    {
+                        dynamic obj = sec.ReportObjects.Item(oi);
+                        string oName = "";
+                        try { oName = (string)obj.Name; } catch { }
+
+                        if (secMatch != null && !string.IsNullOrEmpty(oName) && !targetNames.Contains(oName))
+                        {
+                            try { sec.DeleteObject(obj); } catch { }
+                            continue;
+                        }
+
+                        if (!string.IsNullOrEmpty(oName)) existingNames.Add(oName);
+                        var m = secMatch?.Items.FirstOrDefault(t => string.Equals(t.Name, oName, StringComparison.OrdinalIgnoreCase))
+                                ?? allItems.FirstOrDefault(t => string.Equals(t.Name, oName, StringComparison.OrdinalIgnoreCase));
+                        if (m == null) continue;
+
+                        try
+                        {
+                            obj.Left = (int)(m.LeftIn * TwipsPerInch);
+                            obj.Top = (int)(m.TopIn * TwipsPerInch);
+                            obj.Width = Math.Max(100, (int)(m.WidthIn * TwipsPerInch));
+                            obj.Height = Math.Max(40, (int)(m.HeightIn * TwipsPerInch));
+                            obj.Suppress = m.Hidden;
+                        }
+                        catch { }
+
+                        try
+                        {
+                            // LineObject formatting (Hairline = 0 twips, else pt * 20 twips)
+                            int kind = (int)obj.Kind;
+                            if (kind == 4) // crLineObject
+                            {
+                                obj.LineThickness = m.LineWidthPt <= 0.5 ? 0 : (int)(m.LineWidthPt * 20);
+                                obj.LineStyle = m.BorderStyle == "Dashed" ? 2
+                                              : m.BorderStyle == "Dotted" ? 3
+                                              : m.BorderStyle == "None" ? 0 : 1;
+                                if (!string.IsNullOrEmpty(m.Color))
+                                {
+                                    var c = ColorTranslator.FromHtml(m.Color);
+                                    obj.LineColor = (uint)ColorTranslator.ToOle(c);
+                                }
+                                try { obj.ExtendToBottomOfSection = m.MoveToBottom; } catch { }
+                            }
+                        }
+                        catch { }
+
+                        try
+                        {
+                            // TextObject has SetText; FieldObject does not
+                            obj.SetText(m.Value ?? "");
+                        }
+                        catch { }
+                    }
+
+                    // Add newly dragged/inserted items belonging to this section
+                    if (secMatch != null)
+                    {
+                        foreach (var ni in secMatch.Items.Where(x => !existingNames.Contains(x.Name)))
+                        {
+                            int leftTw = (int)(ni.LeftIn * TwipsPerInch);
+                            int topTw = (int)(ni.TopIn * TwipsPerInch);
+                            int wTw = Math.Max(200, (int)(ni.WidthIn * TwipsPerInch));
+                            int hTw = Math.Max(150, (int)(ni.HeightIn * TwipsPerInch));
+                            try
+                            {
+                                if (ni.ObjectType == "Line")
+                                {
+                                    dynamic addedLine = sec.AddLineObject(leftTw, topTw, leftTw + wTw, topTw, Type.Missing);
+                                    try
+                                    {
+                                        addedLine.LineThickness = ni.LineWidthPt <= 0.5 ? 0 : (int)(ni.LineWidthPt * 20);
+                                        addedLine.LineStyle = ni.BorderStyle == "Dashed" ? 2
+                                                            : ni.BorderStyle == "Dotted" ? 3
+                                                            : ni.BorderStyle == "None" ? 0 : 1;
+                                        if (!string.IsNullOrEmpty(ni.Color))
+                                        {
+                                            var c = ColorTranslator.FromHtml(ni.Color);
+                                            addedLine.LineColor = (uint)ColorTranslator.ToOle(c);
+                                        }
+                                        addedLine.Suppress = ni.Hidden;
+                                        addedLine.ExtendToBottomOfSection = ni.MoveToBottom;
+                                    }
+                                    catch { }
+                                }
+                                else if (ni.ObjectType == "Field" || (ni.ObjectType == "Formula" && (ni.Value ?? "").Trim().StartsWith("{@")))
+                                {
+                                    var rawField = (ni.Value ?? ni.Name).Trim('{', '}');
+                                    var expr = rawField.StartsWith("@") || rawField.StartsWith("#") || rawField.StartsWith("?") || rawField.Contains(".")
+                                        ? "{" + rawField + "}"
+                                        : "{" + tableAlias + "." + rawField + "}";
+                                    dynamic added = sec.AddFieldObject(expr, leftTw, topTw);
+                                    added.Width = wTw;
+                                    added.Height = hTw;
+                                }
+                                else
+                                {
+                                    dynamic added = sec.AddTextObject(ni.Value ?? "Text", leftTw, topTw, Type.Missing);
+                                    added.Width = wTw;
+                                    added.Height = hTw;
+                                }
+                                existingNames.Add(ni.Name);
+                            }
+                            catch { }
+                        }
+                    }
+                }
+
+                if (model.FormulaFields != null && model.FormulaFields.Count > 0)
+                {
+                    foreach (var ff in model.FormulaFields)
+                    {
+                        if (string.IsNullOrWhiteSpace(ff.Name)) continue;
+                        try
+                        {
+                            bool updated = false;
+                            for (int fi = 1; fi <= (int)rpt.FormulaFields.Count; fi++)
+                            {
+                                dynamic existingFf = rpt.FormulaFields.Item(fi);
+                                string eName = "";
+                                try { eName = ((string)existingFf.FormulaFieldName ?? "").TrimStart('@'); } catch { }
+                                if (string.Equals(eName, ff.Name.TrimStart('@'), StringComparison.OrdinalIgnoreCase))
+                                {
+                                    existingFf.Text = ff.Text ?? "";
+                                    updated = true;
+                                    break;
+                                }
+                            }
+                            if (!updated)
+                            {
+                                rpt.FormulaFields.Add(ff.Name.TrimStart('@'), ff.Text ?? "\"\"");
+                            }
+                        }
+                        catch { }
+                    }
+                }
+
+                // Helper to find a DatabaseFieldDefinition or FormulaFieldDefinition by name for RunningTotal binding
+                Func<string, dynamic> findCrField = (fieldName) =>
+                {
+                    if (string.IsNullOrWhiteSpace(fieldName)) return null;
+                    var clean = fieldName.Trim().Trim('{', '}');
+                    if (clean.StartsWith("@"))
+                    {
+                        var fn = clean.TrimStart('@');
+                        try
+                        {
+                            for (int fi = 1; fi <= (int)rpt.FormulaFields.Count; fi++)
+                            {
+                                dynamic fobj = rpt.FormulaFields.Item(fi);
+                                string en = "";
+                                try { en = ((string)fobj.FormulaFieldName ?? "").TrimStart('@'); } catch { }
+                                if (string.Equals(en, fn, StringComparison.OrdinalIgnoreCase)) return fobj;
+                            }
+                        }
+                        catch { }
+                    }
+                    var dotIdx = clean.IndexOf('.');
+                    var shortName = dotIdx >= 0 ? clean.Substring(dotIdx + 1) : clean;
+                    try
+                    {
+                        for (int ti = 1; ti <= (int)rpt.Database.Tables.Count; ti++)
+                        {
+                            dynamic tbl = rpt.Database.Tables.Item(ti);
+                            for (int fi = 1; fi <= (int)tbl.Fields.Count; fi++)
+                            {
+                                dynamic df = tbl.Fields.Item(fi);
+                                string dn = "";
+                                try { dn = (string)df.Name ?? ""; } catch { }
+                                if (string.Equals(dn, shortName, StringComparison.OrdinalIgnoreCase) ||
+                                    string.Equals(dn, clean, StringComparison.OrdinalIgnoreCase))
+                                    return df;
+                            }
+                        }
+                    }
+                    catch { }
+                    return null;
+                };
+
+                // Persist Parameter Fields
+                if (model.Parameters != null && model.Parameters.Count > 0)
+                {
+                    foreach (var p in model.Parameters)
+                    {
+                        if (string.IsNullOrWhiteSpace(p.Name)) continue;
+                        try
+                        {
+                            bool exists = false;
+                            for (int pi = 1; pi <= (int)rpt.ParameterFields.Count; pi++)
+                            {
+                                dynamic ep = rpt.ParameterFields.Item(pi);
+                                string en = "";
+                                try { en = ((string)ep.ParameterFieldName ?? "").TrimStart('?'); } catch { }
+                                if (string.Equals(en, p.Name.TrimStart('?'), StringComparison.OrdinalIgnoreCase)) { exists = true; break; }
+                            }
+                            if (!exists)
+                            {
+                                // CRFieldValueType: Number=7, Currency=8, Boolean=9, Date=10, String=12
+                                int crType = string.Equals(p.DataType, "Number", StringComparison.OrdinalIgnoreCase) ? 7
+                                           : string.Equals(p.DataType, "Boolean", StringComparison.OrdinalIgnoreCase) ? 9
+                                           : string.Equals(p.DataType, "Date", StringComparison.OrdinalIgnoreCase) ? 10 : 12;
+                                dynamic addedP = rpt.ParameterFields.Add(p.Name.TrimStart('?'), crType);
+                                if (!string.IsNullOrEmpty(p.PromptText))
+                                    try { addedP.Prompt = p.PromptText; } catch { }
+                            }
+                        }
+                        catch { }
+                    }
+                }
+
+                // Persist Running Total Fields
+                if (model.RunningTotals != null && model.RunningTotals.Count > 0)
+                {
+                    foreach (var rt in model.RunningTotals)
+                    {
+                        if (string.IsNullOrWhiteSpace(rt.Name)) continue;
+                        try
+                        {
+                            bool exists = false;
+                            for (int ri = 1; ri <= (int)rpt.RunningTotalFields.Count; ri++)
+                            {
+                                dynamic er = rpt.RunningTotalFields.Item(ri);
+                                string en = "";
+                                try { en = ((string)er.RunningTotalFieldName ?? "").TrimStart('#'); } catch { }
+                                if (string.Equals(en, rt.Name.TrimStart('#'), StringComparison.OrdinalIgnoreCase)) { exists = true; break; }
+                            }
+                            if (!exists)
+                            {
+                                dynamic addedRt = rpt.RunningTotalFields.Add(rt.Name.TrimStart('#'));
+                                var sumFld = findCrField(rt.FieldName);
+                                if (sumFld != null) addedRt.SetSummarizedField(sumFld);
+
+                                // CRSummaryType: Sum=0, Average=1, Maximum=4, Minimum=5, Count=6, DistinctCount=9
+                                int st = string.Equals(rt.SummaryType, "Average", StringComparison.OrdinalIgnoreCase) ? 1
+                                       : string.Equals(rt.SummaryType, "Max", StringComparison.OrdinalIgnoreCase) || string.Equals(rt.SummaryType, "Maximum", StringComparison.OrdinalIgnoreCase) ? 4
+                                       : string.Equals(rt.SummaryType, "Min", StringComparison.OrdinalIgnoreCase) || string.Equals(rt.SummaryType, "Minimum", StringComparison.OrdinalIgnoreCase) ? 5
+                                       : string.Equals(rt.SummaryType, "Count", StringComparison.OrdinalIgnoreCase) ? 6
+                                       : string.Equals(rt.SummaryType, "DistinctCount", StringComparison.OrdinalIgnoreCase) ? 9 : 0;
+                                addedRt.SummaryType = st;
+
+                                // Evaluate condition
+                                if (rt.EvaluateMode == "field" && !string.IsNullOrEmpty(rt.EvaluateField))
+                                {
+                                    var ef = findCrField(rt.EvaluateField);
+                                    if (ef != null) addedRt.SetEvaluateConditionField(ef);
+                                }
+                                else if (rt.EvaluateMode == "group")
+                                {
+                                    int gNum = 1;
+                                    if (model.Groups != null && !string.IsNullOrEmpty(rt.EvaluateGroup))
+                                    {
+                                        var g = model.Groups.FirstOrDefault(x => string.Equals(x.FieldName, rt.EvaluateGroup, StringComparison.OrdinalIgnoreCase));
+                                        if (g != null && g.GroupNumber > 0) gNum = g.GroupNumber;
+                                    }
+                                    try { addedRt.EvaluateGroupNumber = (short)gNum; } catch { }
+                                }
+                                else if (rt.EvaluateMode == "formula" && !string.IsNullOrEmpty(rt.EvaluateFormula))
+                                {
+                                    try { addedRt.EvaluateConditionFormula = rt.EvaluateFormula; } catch { }
+                                }
+                                else
+                                {
+                                    try { addedRt.SetNoEvaluateCondition(); } catch { }
+                                }
+
+                                // Reset condition
+                                if (rt.ResetMode == "field" && !string.IsNullOrEmpty(rt.ResetField))
+                                {
+                                    var rf = findCrField(rt.ResetField);
+                                    if (rf != null) addedRt.SetResetConditionField(rf);
+                                }
+                                else if (rt.ResetMode == "group" || rt.ResetOn == "Group")
+                                {
+                                    int gNum = 1;
+                                    var gTarget = rt.ResetGroup;
+                                    if (model.Groups != null && !string.IsNullOrEmpty(gTarget))
+                                    {
+                                        var g = model.Groups.FirstOrDefault(x => string.Equals(x.FieldName, gTarget, StringComparison.OrdinalIgnoreCase));
+                                        if (g != null && g.GroupNumber > 0) gNum = g.GroupNumber;
+                                    }
+                                    try { addedRt.ResetGroupNumber = (short)gNum; } catch { }
+                                }
+                                else if (rt.ResetMode == "formula" && !string.IsNullOrEmpty(rt.ResetFormula))
+                                {
+                                    try { addedRt.ResetConditionFormula = rt.ResetFormula; } catch { }
+                                }
+                                else
+                                {
+                                    try { addedRt.SetNoResetCondition(); } catch { }
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(model.SelectionFormula))
+                {
+                    try { rpt.RecordSelectionFormula = model.SelectionFormula; } catch { }
+                }
+                if (!string.IsNullOrEmpty(model.GroupSelectionFormula))
+                {
+                    try { rpt.GroupSelectionFormula = model.GroupSelectionFormula; } catch { }
+                }
+
+                rpt.Save(tempOut);
+                return File.Exists(tempOut);
+            }
+            catch (Exception ex)
+            {
+                try { File.WriteAllText(@"C:\SVNData\ReportDesignerPOC\App_Data\cr85_error.txt", DateTime.Now + "\r\n" + ex); } catch { }
+                return false;
+            }
+            finally
+            {
+                try { if (!string.IsNullOrEmpty(tempTtxPath) && File.Exists(tempTtxPath)) File.Delete(tempTtxPath); } catch { }
+                try { if (rpt != null) System.Runtime.InteropServices.Marshal.FinalReleaseComObject(rpt); } catch { }
+                try { if (app != null) System.Runtime.InteropServices.Marshal.FinalReleaseComObject(app); } catch { }
+            }
+            });
         }
 
         private string FriendlySectionName(AreaSectionKind kind, string rawName)
@@ -210,18 +729,60 @@ namespace ReportDesignerAPI.Services
 
         public byte[] ApplyModelToRptBytes(string sourceRptPath, RdlDocumentModel model)
         {
+            var tempIn = Path.Combine(Path.GetTempPath(), $"poc_src_{Guid.NewGuid():N}.rpt");
             var tempOut = Path.Combine(Path.GetTempPath(), $"poc_edit_{Guid.NewGuid():N}.rpt");
             try
             {
+                using (var src = new FileStream(sourceRptPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var dst = File.Create(tempIn))
+                {
+                    src.CopyTo(dst);
+                }
+
+                var isNewerRpt = !string.IsNullOrEmpty(model?.RptVersion) && model.RptVersion != "8.5";
+                if (model != null && !isNewerRpt && TryApplyWithCr85Rdc(tempIn, model, tempOut))
+                {
+                    return File.ReadAllBytes(tempOut);
+                }
+
                 using (var rd = new CrystalDecisions.CrystalReports.Engine.ReportDocument())
                 {
-                    rd.Load(sourceRptPath);
+                    rd.Load(tempIn);
 
                     if (model?.PageSetup != null)
                     {
                         rd.PrintOptions.PaperOrientation = model.PageSetup.Orientation == "Landscape"
                             ? PaperOrientation.Landscape
                             : PaperOrientation.Portrait;
+                    }
+
+                    if (!string.IsNullOrEmpty(model?.SelectionFormula))
+                    {
+                        try { rd.RecordSelectionFormula = model.SelectionFormula; } catch { }
+                    }
+                    if (!string.IsNullOrEmpty(model?.GroupSelectionFormula))
+                    {
+                        try { rd.DataDefinition.GroupSelectionFormula = model.GroupSelectionFormula; } catch { }
+                    }
+                    if (model?.FormulaFields != null)
+                    {
+                        foreach (var ff in model.FormulaFields)
+                        {
+                            if (string.IsNullOrWhiteSpace(ff.Name)) continue;
+                            try
+                            {
+                                var fn = ff.Name.TrimStart('@');
+                                foreach (CrystalDecisions.CrystalReports.Engine.FormulaFieldDefinition df in rd.DataDefinition.FormulaFields)
+                                {
+                                    if (string.Equals(df.Name, fn, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        df.Text = ff.Text ?? "";
+                                        break;
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
                     }
 
                     var allItems = model?.Sections?.SelectMany(s => s.Items).ToList()
@@ -346,22 +907,123 @@ namespace ReportDesignerAPI.Services
             }
             finally
             {
-                if (File.Exists(tempOut)) File.Delete(tempOut);
+                if (File.Exists(tempIn)) try { File.Delete(tempIn); } catch { }
+                if (File.Exists(tempOut)) try { File.Delete(tempOut); } catch { }
             }
         }
 
         public byte[] ExportPdf(string rptPath)
         {
-            using (var rd = new CrystalDecisions.CrystalReports.Engine.ReportDocument())
+            var tempIn = Path.Combine(Path.GetTempPath(), $"poc_pdfsrc_{Guid.NewGuid():N}.rpt");
+            try
             {
-                rd.Load(rptPath);
-                using (var stream = rd.ExportToStream(ExportFormatType.PortableDocFormat))
-                using (var ms = new MemoryStream())
+                using (var src = new FileStream(rptPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (var dst = File.Create(tempIn))
                 {
-                    stream.CopyTo(ms);
-                    return ms.ToArray();
+                    src.CopyTo(dst);
+                }
+
+                try
+                {
+                    using (var rd = new CrystalDecisions.CrystalReports.Engine.ReportDocument())
+                    {
+                        rd.Load(tempIn);
+                        using (var stream = rd.ExportToStream(ExportFormatType.PortableDocFormat))
+                        using (var ms = new MemoryStream())
+                        {
+                            stream.CopyTo(ms);
+                            return ms.ToArray();
+                        }
+                    }
+                }
+                catch
+                {
+                    var cr85Pdf = TryExportPdfWithCr85Rdc(tempIn);
+                    if (cr85Pdf != null && cr85Pdf.Length > 0) return cr85Pdf;
+                    throw;
                 }
             }
+            finally
+            {
+                if (File.Exists(tempIn)) try { File.Delete(tempIn); } catch { }
+            }
+        }
+
+        private byte[] TryExportPdfWithCr85Rdc(string rptPath)
+        {
+            return RunOnSta(() =>
+            {
+                var rdcType = Type.GetTypeFromProgID("CrystalDesignRunTime.Application");
+                if (rdcType == null) return null;
+
+            var pdfOut = Path.Combine(Path.GetTempPath(), $"poc_cr85_{Guid.NewGuid():N}.pdf");
+            dynamic app = null;
+            dynamic rpt = null;
+            try
+            {
+                app = Activator.CreateInstance(rdcType);
+                rpt = app.OpenReport(rptPath);
+                try { rpt.DiscardSavedData(); } catch { }
+
+                var adoType = Type.GetTypeFromProgID("ADODB.Recordset");
+                if (adoType != null && (int)rpt.Database.Tables.Count > 0)
+                {
+                    for (int ti = 1; ti <= (int)rpt.Database.Tables.Count; ti++)
+                    {
+                        try
+                        {
+                            dynamic tbl = rpt.Database.Tables.Item(ti);
+                            dynamic rs = Activator.CreateInstance(adoType);
+                            try
+                            {
+                                var fNames = new List<string>();
+                                for (int fi = 1; fi <= (int)tbl.Fields.Count; fi++)
+                                {
+                                    string fn = (string)tbl.Fields.Item(fi).Name;
+                                    fNames.Add(fn);
+                                    rs.Fields.Append(fn, 200, 255);
+                                }
+                                if (fNames.Count > 0)
+                                {
+                                    rs.Open();
+                                    for (int row = 1; row <= 3; row++)
+                                    {
+                                        rs.AddNew();
+                                        foreach (var fn in fNames)
+                                        {
+                                            var low = fn.ToLowerInvariant();
+                                            rs.Fields.Item(fn).Value = low.Contains("date") ? $"2026-11-2{row}"
+                                                : (low.Contains("amt") || low.Contains("rate") || low.Contains("total") || low.Contains("code")) ? (row * 100).ToString()
+                                                : $"{fn} {row}";
+                                        }
+                                        rs.Update();
+                                    }
+                                }
+                            }
+                            catch { }
+                            tbl.SetDataSource(rs, 3);
+                        }
+                        catch { }
+                    }
+                }
+
+                rpt.ExportOptions.FormatType = 31; // crEFTPortableDocFormat
+                rpt.ExportOptions.DestinationType = 1; // crEDTDiskFile
+                rpt.ExportOptions.DiskFileName = pdfOut;
+                rpt.Export(false);
+                return File.Exists(pdfOut) ? File.ReadAllBytes(pdfOut) : null;
+            }
+            catch
+            {
+                return null;
+            }
+            finally
+            {
+                if (File.Exists(pdfOut)) try { File.Delete(pdfOut); } catch { }
+                try { if (rpt != null) System.Runtime.InteropServices.Marshal.FinalReleaseComObject(rpt); } catch { }
+                try { if (app != null) System.Runtime.InteropServices.Marshal.FinalReleaseComObject(app); } catch { }
+            }
+            });
         }
 
         private string MapAlignment(Alignment align)

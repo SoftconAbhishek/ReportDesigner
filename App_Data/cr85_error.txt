@@ -1,0 +1,8 @@
+02/12/2026 12:23:01 PM
+System.Runtime.InteropServices.COMException (0x80043AE3): Invalid TLV record.
+   at System.Dynamic.ComRuntimeHelpers.CheckThrowException(Int32 hresult, ExcepInfo& excepInfo, UInt32 argErr, String message)
+   at CallSite.Target(Closure , CallSite , ComObject , String )
+   at System.Dynamic.UpdateDelegates.UpdateAndExecute2[T0,T1,TRet](CallSite site, T0 arg0, T1 arg1)
+   at CallSite.Target(Closure , CallSite , Object , String )
+   at System.Dynamic.UpdateDelegates.UpdateAndExecute2[T0,T1,TRet](CallSite site, T0 arg0, T1 arg1)
+   at ReportDesignerAPI.Services.RptEngineService.<>c__DisplayClass3_0.<TryApplyWithCr85Rdc>b__0() in C:\SVNData\ReportDesignerPOC\Backend\Services\RptEngineService.cs:line 306

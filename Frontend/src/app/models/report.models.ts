@@ -73,12 +73,23 @@ export interface RdlTextboxModel {
   SuppressIfZero?: boolean;
   LockPosition?: boolean;
   CloseBorderOnPageBreak?: boolean;
+  LineWidthPt?: number;
+  MoveToBottom?: boolean;
   FormatType?: 'General' | 'Number' | 'Currency' | 'Date' | 'Time';
   DecimalPlaces?: number;
   UseThousandSep?: boolean;
   CurrencySymbol?: string;
   DateFormat?: string;
   Formulas?: Record<string, string>;
+  ImageDataUrl?: string;
+  ChartType?: 'Bar' | 'Pie' | 'Line';
+  ChartCategoryField?: string;
+  ChartValueField?: string;
+  CrossTabRowField?: string;
+  CrossTabColField?: string;
+  CrossTabSummaryField?: string;
+  SubreportCode?: string;
+  SubreportLinkField?: string;
 }
 
 export interface RdlSectionModel {
@@ -123,9 +134,16 @@ export interface ReportParameterModel {
 export interface RunningTotalModel {
   Name: string;
   FieldName: string;
-  SummaryType: 'Sum' | 'Count' | 'Average' | 'Max' | 'Min';
+  SummaryType: 'Sum' | 'Count' | 'DistinctCount' | 'Average' | 'Max' | 'Min';
   ResetOn: 'Never' | 'Group' | 'Record';
   ResetGroup?: string;
+  EvaluateMode?: 'record' | 'field' | 'group' | 'formula';
+  EvaluateField?: string;
+  EvaluateGroup?: string;
+  EvaluateFormula?: string;
+  ResetMode?: 'never' | 'field' | 'group' | 'formula';
+  ResetField?: string;
+  ResetFormula?: string;
 }
 
 export interface RdlColumnModel {
@@ -152,10 +170,16 @@ export interface RdlPageSetup {
   Orientation: 'Portrait' | 'Landscape';
 }
 
+export interface FormulaFieldModel {
+  Name: string;
+  Text: string;
+}
+
 export interface RdlDocumentModel {
   ReportCode: string;
   ReportName: string;
   ReportFormat?: 'RDL' | 'RPT';
+  RptVersion?: string;
   CurrentVersion: number;
   IsDraft: boolean;
   PageSetup: RdlPageSetup;
@@ -163,12 +187,17 @@ export interface RdlDocumentModel {
   Textboxes: RdlTextboxModel[];
   Columns: RdlColumnModel[];
   AvailableFields: string[];
+  DataSetName?: string;
+  UploadedTtxName?: string;
+  UploadedTtxContent?: string;
   TtxFields?: TtxFieldModel[];
   Groups?: ReportGroupModel[];
   Sorts?: ReportSortModel[];
   SelectionFormula?: string;
+  GroupSelectionFormula?: string;
   Parameters?: ReportParameterModel[];
   RunningTotals?: RunningTotalModel[];
+  FormulaFields?: FormulaFieldModel[];
 }
 
 export interface VersionEntry {

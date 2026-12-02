@@ -153,6 +153,14 @@ namespace ReportDesignerAPI
                     return;
                 }
 
+                if (path == "/api/reports/verify-ttx" && req.HttpMethod == "POST")
+                {
+                    var verifyReq = ReadBody<VerifyTtxRequest>(req);
+                    var meta = !string.IsNullOrWhiteSpace(verifyReq?.ReportCode) ? ResolveCatalogReport(verifyReq.ReportCode) : null;
+                    WriteJson(res, _catalog.VerifyTtx(verifyReq, meta));
+                    return;
+                }
+
                 if (path == "/api/reports/preview" && req.HttpMethod == "POST")
                 {
                     var saveReq = ReadBody<SaveReportRequest>(req);
@@ -197,8 +205,8 @@ namespace ReportDesignerAPI
                     if (meta.ReportFormat == "RPT")
                     {
                         var rptPath = _versioning.GetReportPath(meta.ReportCode, meta);
-                        try { fileBytes = saveReq.Model != null ? _rptEngine.ApplyModelToRptBytes(rptPath, saveReq.Model) : File.ReadAllBytes(rptPath); }
-                        catch { fileBytes = File.ReadAllBytes(rptPath); }
+                        try { fileBytes = saveReq.Model != null ? _rptEngine.ApplyModelToRptBytes(rptPath, saveReq.Model) : ReadAllBytesShared(rptPath); }
+                        catch { fileBytes = ReadAllBytesShared(rptPath); }
                     }
                     else
                     {
@@ -333,6 +341,16 @@ namespace ReportDesignerAPI
             {
                 res.StatusCode = 500;
                 WriteJson(res, new { error = ex.Message });
+            }
+        }
+
+        private static byte[] ReadAllBytesShared(string path)
+        {
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            using (var ms = new MemoryStream())
+            {
+                fs.CopyTo(ms);
+                return ms.ToArray();
             }
         }
 

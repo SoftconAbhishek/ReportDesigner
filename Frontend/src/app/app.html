@@ -1,1441 +1,2283 @@
 @if (toast()) {
-  <div class="toast">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-    <span>{{ toast() }}</span>
-  </div>
+<div class="toast">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+    <polyline points="22 4 12 14.01 9 11.01" />
+  </svg>
+  <span>{{ toast() }}</span>
+</div>
 }
 
 <!-- LOGIN SCREEN -->
 @if (!session()) {
-  <div class="login-wrap">
-    <div class="login-card">
-      <div class="login-logo">
-        <div class="logo-icon">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
-        </div>
-        <span class="brand-badge">eSBNX / eSRNX</span>
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="3" />
+          <path d="M3 9h18" />
+          <path d="M9 21V9" />
+        </svg>
       </div>
-      <h1>Central Report Studio</h1>
-      <p class="muted">Design, preview, AI-edit, and version-control Crystal (.RPT) &amp; RDL reports directly in your browser.</p>
+      <span class="brand-badge">eSBNX / eSRNX</span>
+    </div>
+    <h1>Central Report Studio</h1>
+    <p class="muted">Design, preview, AI-edit, and version-control Crystal (.RPT) &amp; RDL reports directly in your
+      browser.</p>
 
-      <div class="form-group">
-        <label>Username</label>
-        <input [(ngModel)]="loginUsername" placeholder="admin / designer / viewer" (keyup.enter)="doLogin()" />
-      </div>
-      <div class="form-group">
-        <label>Password (optional for POC)</label>
-        <input type="password" [(ngModel)]="loginPassword" placeholder="Optional for POC demo" (keyup.enter)="doLogin()" />
-      </div>
+    <div class="form-group">
+      <label>Username</label>
+      <input [(ngModel)]="loginUsername" placeholder="admin / designer / viewer" (keyup.enter)="doLogin()" />
+    </div>
+    <div class="form-group">
+      <label>Password (optional for POC)</label>
+      <input type="password" [(ngModel)]="loginPassword" placeholder="Optional for POC demo"
+        (keyup.enter)="doLogin()" />
+    </div>
 
-      @if (loginError) {
-        <div class="alert-error">{{ loginError }}</div>
-      }
+    @if (loginError) {
+    <div class="alert-error">{{ loginError }}</div>
+    }
 
-      <button class="btn btn-primary full-width btn-lg" (click)="doLogin()">Sign In to Studio</button>
+    <button class="btn btn-primary full-width btn-lg" (click)="doLogin()">Sign In to Studio</button>
 
-      <div class="quick-roles">
-        <span class="quick-label">Quick Role Switch:</span>
-        <button class="role-chip-btn" (click)="quickLogin('admin')">Admin (Yadnyesh)</button>
-        <button class="role-chip-btn" (click)="quickLogin('designer')">Designer (Abhishek)</button>
-        <button class="role-chip-btn" (click)="quickLogin('viewer')">Viewer</button>
-      </div>
+    <div class="quick-roles">
+      <span class="quick-label">Quick Role Switch:</span>
+      <button class="role-chip-btn" (click)="quickLogin('admin')">Admin (Yadnyesh)</button>
+      <button class="role-chip-btn" (click)="quickLogin('designer')">Designer (Abhishek)</button>
+      <button class="role-chip-btn" (click)="quickLogin('viewer')">Viewer</button>
     </div>
   </div>
+</div>
 } @else {
-  <!-- TOP NAVBAR -->
-  <header class="topbar">
-    <div class="topbar-left">
-      <div class="brand-lockup">
-        <span class="brand-pill">eSBNX</span>
-        <span class="brand-title">Report Studio</span>
-      </div>
-      <nav class="nav-tabs">
-        <button [class.active]="activeTab() === 'hub'" (click)="activeTab.set('hub')">Report Hub</button>
-        @if (doc()) {
-          <button [class.active]="activeTab() === 'designer'" (click)="activeTab.set('designer')">Browser Designer</button>
-        }
-        @if (historyReport()) {
-          <button [class.active]="activeTab() === 'history'" (click)="activeTab.set('history')">Version History</button>
-        }
-      </nav>
+<!-- TOP NAVBAR -->
+<header class="topbar">
+  <div class="topbar-left">
+    <div class="brand-lockup">
+      <span class="brand-pill">eSBNX</span>
+      <span class="brand-title">Report Studio</span>
     </div>
-    <div class="topbar-right">
-      <div class="user-chip">
-        <span class="avatar">{{ session()!.Username[0].toUpperCase() }}</span>
-        <span>{{ session()!.FullName }}</span>
-        <span class="role-badge" [class.role-viewer]="!session()!.CanEdit">{{ session()!.Role }}</span>
-      </div>
-      <button class="btn btn-sm btn-ghost-dark" (click)="logout()">Switch User</button>
-    </div>
-  </header>
-
-  <!-- TAB 1: CENTRAL REPORT HUB -->
-  @if (activeTab() === 'hub') {
-    <main class="container">
-      <div class="section-head">
-        <div>
-          <h2>Central Report Repository</h2>
-          <p class="muted">Manage, edit, preview, and version-control ERP reports without local tools or manual uploads.</p>
-        </div>
-        <button class="btn btn-outline" (click)="loadReports()">Refresh</button>
-      </div>
-
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">Total Catalog Reports</div>
-          <div class="stat-value">{{ reports().length }}</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Web Reports (.RDL)</div>
-          <div class="stat-value stat-blue">{{ rdlCount() }}</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Crystal Reports (.RPT)</div>
-          <div class="stat-value stat-amber">{{ rptCount() }}</div>
-        </div>
-      </div>
-
-      @if (hubWarnings(); as hw) {
-        <div class="hub-warnings">
-          <span><strong>Catalog Warnings:</strong></span>
-          <span class="warn-pill">{{ hw.MissingRptCount }} missing RPT files</span>
-          <span class="warn-pill">{{ hw.BlankFileCount }} blank filename</span>
-          <span class="warn-pill">{{ hw.OrphanFileCount }} files with no table row</span>
-          <span class="save-target-pill">Save Target ({{ hw.StorageMode }}): <code>{{ hw.SaveTargetPath }}</code></span>
-        </div>
+    <nav class="nav-tabs">
+      <button [class.active]="activeTab() === 'hub'" (click)="activeTab.set('hub')">Report Hub</button>
+      @if (doc()) {
+      <button [class.active]="activeTab() === 'designer'" (click)="activeTab.set('designer')">Browser Designer</button>
       }
+      @if (historyReport()) {
+      <button [class.active]="activeTab() === 'history'" (click)="activeTab.set('history')">Version History</button>
+      }
+    </nav>
+  </div>
+  <div class="topbar-right">
+    <div class="user-chip">
+      <span class="avatar">{{ session()!.Username[0].toUpperCase() }}</span>
+      <span>{{ session()!.FullName }}</span>
+      <span class="role-badge" [class.role-viewer]="!session()!.CanEdit">{{ session()!.Role }}</span>
+    </div>
+    <button class="btn btn-sm btn-ghost-dark" (click)="logout()">Switch User</button>
+  </div>
+</header>
 
-      <div class="hub-filter-bar">
-        <input class="hub-search" [ngModel]="hubSearch()" (ngModelChange)="hubSearch.set($event)" placeholder="Search report name, file, or module..." />
-        <div class="mode-switch">
-          <button [class.active]="hubFilter() === 'all'" (click)="hubFilter.set('all')">All</button>
-          <button [class.active]="hubFilter() === 'demo'" (click)="hubFilter.set('demo')">Featured Demo</button>
-          <button [class.active]="hubFilter() === 'rpt'" (click)="hubFilter.set('rpt')">.RPT</button>
-          <button [class.active]="hubFilter() === 'rdl'" (click)="hubFilter.set('rdl')">.RDL</button>
-          <button [class.active]="hubFilter() === 'missing'" (click)="hubFilter.set('missing')">Missing Files</button>
-        </div>
-      </div>
+<!-- TAB 1: CENTRAL REPORT HUB -->
+@if (activeTab() === 'hub') {
+<main class="container">
+  <div class="section-head">
+    <div>
+      <h2>Central Report Repository</h2>
+      <p class="muted">Manage, edit, preview, and version-control ERP reports without local tools or manual uploads.</p>
+    </div>
+    <button class="btn btn-outline" (click)="loadReports()">Refresh</button>
+  </div>
 
-      <div class="card table-card">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Report Name</th>
-              <th>Format</th>
-              <th>Module</th>
-              <th>File</th>
-              <th>Version</th>
-              <th>Last Modified</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (r of filteredReports(); track r.ReportCode) {
-              <tr>
-                <td>
-                  <span class="rep-name" [class.rep-name-demo]="r.IsFeaturedDemo">{{ r.ReportName }}</span>
-                  @if (r.IsFeaturedDemo) { <span class="badge badge-demo">Primary Demo</span> }
-                  @if (r.IsMissingFile) { <span class="badge badge-missing">Missing File</span> }
-                  @if (r.HasDraft) { <span class="badge badge-warn">Draft</span> }
-                </td>
-                <td>
-                  <span class="badge" [class.badge-rdl]="r.ReportFormat === 'RDL'" [class.badge-rpt]="r.ReportFormat === 'RPT'">
-                    .{{ r.ReportFormat }}
-                  </span>
-                </td>
-                <td><span class="module-tag">{{ r.ModuleName }}</span></td>
-                <td><code class="file-code">{{ r.FileName }}</code></td>
-                <td><span class="ver-pill">v{{ r.CurrentVersion }}</span></td>
-                <td>
-                  <div class="mod-by">{{ r.LastModifiedBy }}</div>
-                  <div class="muted-sm">{{ r.LastModifiedOn }}</div>
-                </td>
-                <td class="actions-cell">
-                  @if (session()!.CanEdit) {
-                    <button class="btn btn-sm btn-primary" [disabled]="r.IsMissingFile" (click)="openInDesigner(r, 'live')">Edit</button>
-                  }
-                  <button class="btn btn-sm btn-success" [disabled]="r.IsMissingFile" (click)="erpPrintLive(r)">Live Print</button>
-                  <button class="btn btn-sm btn-outline" (click)="openHistory(r)">History</button>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </main>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Total Catalog Reports</div>
+      <div class="stat-value">{{ reports().length }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Web Reports (.RDL)</div>
+      <div class="stat-value stat-blue">{{ rdlCount() }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Crystal Reports (.RPT)</div>
+      <div class="stat-value stat-amber">{{ rptCount() }}</div>
+    </div>
+  </div>
+
+  @if (hubWarnings(); as hw) {
+  <div class="hub-warnings">
+    <span><strong>Catalog Warnings:</strong></span>
+    <span class="warn-pill">{{ hw.MissingRptCount }} missing RPT files</span>
+    <span class="warn-pill">{{ hw.BlankFileCount }} blank filename</span>
+    <span class="warn-pill">{{ hw.OrphanFileCount }} files with no table row</span>
+    <span class="save-target-pill">Save Target ({{ hw.StorageMode }}): <code>{{ hw.SaveTargetPath }}</code></span>
+  </div>
   }
 
-  <!-- TAB 2: REDESIGNED TABBED RIBBON + FULL-WIDTH WYSIWYG DESIGNER -->
-  @if (activeTab() === 'designer' && doc(); as d) {
-    <!-- TABBED RIBBON HEADER -->
-    <div class="ribbon-header">
-      <div class="ribbon-doc-meta">
-        <strong>{{ d.ReportName }}</strong>
-        <span class="badge" [class.badge-rdl]="d.ReportFormat !== 'RPT'" [class.badge-rpt]="d.ReportFormat === 'RPT'">.{{ d.ReportFormat || 'RDL' }}</span>
-        <span class="ver-pill">v{{ d.CurrentVersion }}</span>
-        @if (d.IsDraft) { <span class="badge badge-warn">Draft</span> }
-      </div>
-
-      <div class="ribbon-tabs">
-        <button [class.active]="ribbonTab() === 'home'" (click)="ribbonTab.set('home')">Home</button>
-        <button [class.active]="ribbonTab() === 'insert'" (click)="ribbonTab.set('insert')">Insert</button>
-        <button [class.active]="ribbonTab() === 'layout'" (click)="ribbonTab.set('layout')">Layout</button>
-        <button [class.active]="ribbonTab() === 'data'" (click)="ribbonTab.set('data')">Data</button>
-        <button [class.active]="ribbonTab() === 'review'" (click)="ribbonTab.set('review')">Review</button>
-      </div>
-
-      <div class="ribbon-right-meta">
-        <button class="btn btn-sm btn-outline" (click)="showLeftExplorer.set(!showLeftExplorer())">{{ showLeftExplorer() ? 'Hide Explorer' : 'Show Explorer' }}</button>
-        <button class="btn btn-sm btn-primary" (click)="downloadLocalReport()" title="Save designed .{{ d.ReportFormat || 'RDL' }} file to your local computer">Save .{{ d.ReportFormat || 'RDL' }}</button>
-        <button class="btn btn-sm btn-success" (click)="previewCurrentPdf()">Preview PDF</button>
-      </div>
+  <div class="hub-filter-bar">
+    <input class="hub-search" [ngModel]="hubSearch()" (ngModelChange)="hubSearch.set($event)"
+      placeholder="Search report name, file, or module..." />
+    <div class="mode-switch">
+      <button [class.active]="hubFilter() === 'all'" (click)="hubFilter.set('all')">All</button>
+      <button [class.active]="hubFilter() === 'demo'" (click)="hubFilter.set('demo')">Featured Demo</button>
+      <button [class.active]="hubFilter() === 'rpt'" (click)="hubFilter.set('rpt')">.RPT</button>
+      <button [class.active]="hubFilter() === 'rdl'" (click)="hubFilter.set('rdl')">.RDL</button>
+      <button [class.active]="hubFilter() === 'missing'" (click)="hubFilter.set('missing')">Missing Files</button>
     </div>
+  </div>
 
-    <!-- RIBBON CONTENT BAR -->
-    <div class="ribbon-bar">
-      @if (ribbonTab() === 'home') {
-        <button class="btn btn-sm btn-primary" (click)="openLayoutWizard()" title="Open Visual Section & Column Layout Wizard">✦ Smart Layout Wizard</button>
-        <button class="btn btn-sm btn-outline" (click)="autoAlignReport()" title="Fix overlaps, snap headers to details & fit page width">Auto-Align</button>
-        <span class="rib-sep"></span>
-        <button class="btn btn-sm btn-outline" [disabled]="!canUndo()" (click)="undo()" title="Undo (Ctrl+Z)">Undo</button>
-        <button class="btn btn-sm btn-outline" [disabled]="!canRedo()" (click)="redo()" title="Redo (Ctrl+Y)">Redo</button>
-        <button class="btn btn-sm btn-outline" [disabled]="selectedItems().length === 0" (click)="copySelected()" title="Copy (Ctrl+C)">Copy</button>
-        <button class="btn btn-sm btn-outline" (click)="pasteSelected()" title="Paste (Ctrl+V)">Paste</button>
-        <span class="rib-sep"></span>
-        <span class="rib-label">Themes:</span>
-        <button class="theme-pill" style="--tc:#1E3A8A" (click)="applyTheme('navy')"><span></span>Navy</button>
-        <button class="theme-pill" style="--tc:#0F766E" (click)="applyTheme('emerald')"><span></span>Emerald</button>
-        <button class="theme-pill" style="--tc:#1E293B" (click)="applyTheme('classic')"><span></span>Classic</button>
-        <button class="theme-pill" style="--tc:#B45309" (click)="applyTheme('amber')"><span></span>Amber</button>
-      }
-
-      @if (ribbonTab() === 'insert') {
-        <button class="btn btn-sm btn-outline" (click)="addTextbox()">+ Textbox</button>
-        <button class="btn btn-sm btn-outline" (click)="addLine()">+ Divider Line</button>
-        <button class="btn btn-sm btn-outline" (click)="addBox()">+ Box</button>
-        <button class="btn btn-sm btn-outline" (click)="addSummary()">+ Add Total</button>
-        <button class="btn btn-sm btn-outline" (click)="addPageNumbers()">+ Page Numbers</button>
-        @if (d.Columns.length > 0) {
-          <button class="btn btn-sm btn-outline" (click)="addColumn()">+ Add Column</button>
+  <div class="card table-card">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Report Name</th>
+          <th>Format</th>
+          <th>Module</th>
+          <th>File</th>
+          <th>Version</th>
+          <th>Last Modified</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of filteredReports(); track r.ReportCode) {
+        <tr>
+          <td>
+            <span class="rep-name" [class.rep-name-demo]="r.IsFeaturedDemo">{{ r.ReportName }}</span>
+            @if (r.IsFeaturedDemo) { <span class="badge badge-demo">Primary Demo</span> }
+            @if (r.IsMissingFile) { <span class="badge badge-missing">Missing File</span> }
+            @if (r.HasDraft) { <span class="badge badge-warn">Draft</span> }
+          </td>
+          <td>
+            <span class="badge" [class.badge-rdl]="r.ReportFormat === 'RDL'"
+              [class.badge-rpt]="r.ReportFormat === 'RPT'">
+              .{{ r.ReportFormat }}
+            </span>
+          </td>
+          <td><span class="module-tag">{{ r.ModuleName }}</span></td>
+          <td><code class="file-code">{{ r.FileName }}</code></td>
+          <td><span class="ver-pill">v{{ r.CurrentVersion }}</span></td>
+          <td>
+            <div class="mod-by">{{ r.LastModifiedBy }}</div>
+            <div class="muted-sm">{{ r.LastModifiedOn }}</div>
+          </td>
+          <td class="actions-cell">
+            @if (session()!.CanEdit) {
+            <button class="btn btn-sm btn-primary" [disabled]="r.IsMissingFile"
+              (click)="openInDesigner(r, 'live')">Edit</button>
+            }
+            <button class="btn btn-sm btn-success" [disabled]="r.IsMissingFile" (click)="erpPrintLive(r)">Live
+              Print</button>
+            <button class="btn btn-sm btn-outline" (click)="openHistory(r)">History</button>
+          </td>
+        </tr>
         }
-        <button class="btn btn-sm btn-outline" (click)="openFormulaBuilder()">+ Formula (ƒ)</button>
-        <span class="rib-sep"></span>
-        <button class="btn btn-sm btn-outline" (click)="insertCrystalObject('Picture')">+ Picture</button>
-        <button class="btn btn-sm btn-outline" (click)="insertCrystalObject('Chart')">+ Chart</button>
-        <button class="btn btn-sm btn-outline" (click)="insertCrystalObject('CrossTab')">+ Cross-Tab</button>
-        <button class="btn btn-sm btn-outline" (click)="insertCrystalObject('Subreport')">+ Subreport</button>
-      }
+      </tbody>
+    </table>
+  </div>
+</main>
+}
 
-      @if (ribbonTab() === 'layout') {
-        <button class="btn btn-sm btn-primary" (click)="openLayoutWizard()">✦ Smart Layout Wizard</button>
-        <button class="btn btn-sm btn-outline" (click)="autoAlignReport()">Auto-Align</button>
-        <span class="rib-label">Gap:</span>
-        <select class="rib-select" style="width:74px" [(ngModel)]="smartGapIn">
-          <option [ngValue]="0.04">0.04"</option>
-          <option [ngValue]="0.08">0.08"</option>
-          <option [ngValue]="0.12">0.12"</option>
-          <option [ngValue]="0.2">0.20"</option>
-        </select>
-        <label class="rib-check" title="Automatically add Header label when dropping field into Details"><input type="checkbox" [ngModel]="autoPairHeader()" (ngModelChange)="autoPairHeader.set($event)" /> Auto-Pair Header</label>
-        <span class="rib-sep"></span>
-        <button class="btn btn-sm btn-outline" (click)="openSectionExpert()">Section Expert...</button>
-        <button class="btn btn-sm btn-outline" (click)="openPageSetup()">Page Setup...</button>
-        <span class="rib-sep"></span>
-        <label class="rib-check"><input type="checkbox" [ngModel]="snapToGrid()" (ngModelChange)="snapToGrid.set($event)" /> Snap</label>
-        <span class="rib-sep"></span>
-        <span class="rib-label">Align ({{ selectedItems().length }}):</span>
-        <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('left')">Left</button>
-        <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('center')">Center</button>
-        <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('right')">Right</button>
-        <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('top')">Top</button>
-        <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('middle')">Middle</button>
-        <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('bottom')">Bottom</button>
-        <span class="rib-sep"></span>
-        <button class="rib-btn" [disabled]="selectedItems().length < 3" (click)="distributeSelected('horizontal')">Dist H</button>
-        <button class="rib-btn" [disabled]="selectedItems().length < 3" (click)="distributeSelected('vertical')">Dist V</button>
-        <span class="rib-sep"></span>
-        <span class="rib-label">Zoom:</span>
-        <select class="rib-select" style="width:76px" [(ngModel)]="zoom">
-          <option [ngValue]="0.75">75%</option>
-          <option [ngValue]="1">100%</option>
-          <option [ngValue]="1.25">125%</option>
-        </select>
-      }
+<!-- TAB 2: REDESIGNED TABBED RIBBON + FULL-WIDTH WYSIWYG DESIGNER -->
+@if (activeTab() === 'designer' && doc(); as d) {
+<!-- TABBED RIBBON HEADER -->
+<div class="ribbon-header">
+  <div class="ribbon-doc-meta">
+    <strong>{{ d.ReportName }}</strong>
+    <span class="badge" [class.badge-rdl]="d.ReportFormat !== 'RPT'" [class.badge-rpt]="d.ReportFormat === 'RPT'">.{{
+      d.ReportFormat || 'RDL' }}</span>
+    @if (d.RptVersion) { <span class="ver-pill" title="Detected Crystal Reports version">CR {{ d.RptVersion }}</span> }
+    <span class="ver-pill">v{{ d.CurrentVersion }}</span>
+    @if (d.IsDraft) { <span class="badge badge-warn">Draft</span> }
+  </div>
 
-      @if (ribbonTab() === 'data') {
-        <button class="btn btn-sm btn-outline" (click)="openGroupExpert()">Group Expert...</button>
-        <button class="btn btn-sm btn-outline" (click)="openSortExpert()">Sort Expert...</button>
-        <button class="btn btn-sm btn-outline" (click)="openSelectExpert()">Select Expert...</button>
-        <span class="rib-sep"></span>
-        <div class="mode-switch" style="margin-left:0">
-          <button [class.active]="!showSampleData()" (click)="showSampleData.set(false)">Show Field Names</button>
-          <button [class.active]="showSampleData()" (click)="showSampleData.set(true)">Show Sample Data</button>
-        </div>
-      }
+  <div class="ribbon-tabs">
+    <button [class.active]="ribbonTab() === 'home'" (click)="ribbonTab.set('home')">Home</button>
+    <button [class.active]="ribbonTab() === 'insert'" (click)="ribbonTab.set('insert')">Insert</button>
+    <button [class.active]="ribbonTab() === 'layout'" (click)="ribbonTab.set('layout')">Layout</button>
+    <button [class.active]="ribbonTab() === 'data'" (click)="ribbonTab.set('data')">Data</button>
+    <button [class.active]="ribbonTab() === 'review'" (click)="ribbonTab.set('review')">Review</button>
+  </div>
 
-      @if (ribbonTab() === 'review') {
-        <button class="btn btn-sm btn-outline" (click)="runHealthCheck()">Print Health Check</button>
-        <button class="btn btn-sm btn-success" (click)="previewCurrentPdf()">Preview PDF (Real Engine)</button>
-        <button class="btn btn-sm btn-warn" (click)="saveDraft()">Save Draft</button>
-        <button class="btn btn-sm btn-primary" (click)="showPublishModal = true">Publish Live</button>
-      }
-    </div>
+  <div class="ribbon-right-meta">
+    <button class="btn btn-sm btn-outline" (click)="showLeftExplorer.set(!showLeftExplorer())">{{ showLeftExplorer() ?
+      'Hide Sections' : 'Show Sections' }}</button>
+    <button class="btn btn-sm btn-primary" (click)="downloadLocalReport()"
+      title="Save designed .{{ d.ReportFormat || 'RDL' }} file to your local computer">Save .{{ d.ReportFormat || 'RDL'
+      }}</button>
+    <button class="btn btn-sm btn-success" (click)="previewCurrentPdf()">Preview PDF</button>
+  </div>
+</div>
 
-    <!-- CONTEXTUAL FORMATTING TOOLBAR (ONLY SHOWN WHEN AN ITEM IS SELECTED) -->
-    @if (selectedTextbox(); as tb) {
-      <div class="format-ribbon contextual-bar">
-        <span class="ctx-tag">Selected: {{ tb.Name }}</span>
-        <select class="rib-select" style="width:125px" [(ngModel)]="tb.FontFamily">
-          <option value="Arial">Arial</option><option value="Segoe UI">Segoe UI</option>
-          <option value="Inter">Inter</option><option value="Times New Roman">Times New Roman</option>
-          <option value="Courier New">Courier New</option>
-        </select>
-        <select class="rib-select" style="width:68px" [(ngModel)]="tb.FontSize">
-          <option value="8pt">8pt</option><option value="9pt">9pt</option><option value="10pt">10pt</option>
-          <option value="11pt">11pt</option><option value="12pt">12pt</option><option value="14pt">14pt</option>
-          <option value="16pt">16pt</option><option value="18pt">18pt</option><option value="20pt">20pt</option>
-        </select>
-        <span class="rib-sep"></span>
-        <button class="rib-btn" [class.active]="tb.FontWeight === 'Bold'" (click)="tb.FontWeight = tb.FontWeight === 'Bold' ? 'Normal' : 'Bold'"><strong>B</strong></button>
-        <button class="rib-btn" [class.active]="tb.FontStyle === 'Italic'" (click)="tb.FontStyle = tb.FontStyle === 'Italic' ? 'Normal' : 'Italic'"><em>I</em></button>
-        <button class="rib-btn" [class.active]="tb.Underline" (click)="tb.Underline = !tb.Underline"><u>U</u></button>
-        <span class="rib-sep"></span>
-        <button class="rib-btn" [class.active]="tb.TextAlign === 'Left'" (click)="tb.TextAlign = 'Left'">L</button>
-        <button class="rib-btn" [class.active]="tb.TextAlign === 'Center'" (click)="tb.TextAlign = 'Center'">C</button>
-        <button class="rib-btn" [class.active]="tb.TextAlign === 'Right'" (click)="tb.TextAlign = 'Right'">R</button>
-        <span class="rib-sep"></span>
-        <label class="rib-color" title="Text Color">A <input type="color" [(ngModel)]="tb.Color" /></label>
-        <label class="rib-color" title="Fill Color">Fill <input type="color" [ngModel]="tb.BackgroundColor === 'Transparent' ? '#ffffff' : tb.BackgroundColor" (ngModelChange)="tb.BackgroundColor = $event" /></label>
-        <button class="rib-btn" [class.active]="tb.BorderStyle === 'Solid'" (click)="tb.BorderStyle = tb.BorderStyle === 'Solid' ? 'None' : 'Solid'">Box</button>
-        <button class="rib-btn" [class.active]="tb.Hidden" (click)="tb.Hidden = !tb.Hidden">Hide</button>
-        <button class="rib-btn" (click)="openFormatEditor()" title="Crystal Format Editor">Format Object...</button>
-        <button class="rib-btn" (click)="duplicateSelected()">Duplicate</button>
-        <button class="rib-btn rib-del" (click)="deleteSelected()">Delete</button>
-        @if (linkedColumnItems().length > 0) {
-          <span class="rib-sep"></span>
-          <span class="col-link-badge">Column Linked ({{ linkedColumnItems().length + 1 }} cells)</span>
-          <button class="rib-btn" (click)="ungroupColumn()">Ungroup Column</button>
-        }
-      </div>
-    } @else if (selectedColumn(); as col) {
-      <div class="format-ribbon contextual-bar">
-        <span class="ctx-tag">Column: {{ col.HeaderText }}</span>
-        <button class="rib-btn" [class.active]="col.TextAlign === 'Left'" (click)="col.TextAlign = 'Left'">L</button>
-        <button class="rib-btn" [class.active]="col.TextAlign === 'Center'" (click)="col.TextAlign = 'Center'">C</button>
-        <button class="rib-btn" [class.active]="col.TextAlign === 'Right'" (click)="col.TextAlign = 'Right'">R</button>
-        <label class="rib-color" title="Header Background">BG <input type="color" [(ngModel)]="col.HeaderBgColor" /></label>
-        <button class="rib-btn" [class.active]="col.Hidden" (click)="col.Hidden = !col.Hidden">{{ col.Hidden ? 'Show Column' : 'Hide Column' }}</button>
-      </div>
+<!-- RIBBON CONTENT BAR -->
+<div class="ribbon-bar">
+  @if (ribbonTab() === 'home') {
+  <button class="btn btn-sm btn-primary" (click)="openLayoutWizard()"
+    title="Open Visual Section & Column Layout Wizard">✦ Smart Layout Wizard</button>
+  <button class="btn btn-sm btn-outline" (click)="autoAlignReport()"
+    title="Fix overlaps, snap headers to details & fit page width">Auto-Align</button>
+  <span class="rib-sep"></span>
+  <div class="mode-switch" style="margin-left:0">
+    <button [class.active]="!showSampleData()" (click)="showSampleData.set(false)"
+      title="Show database/formula field names">Field Names</button>
+    <button [class.active]="showSampleData()" (click)="showSampleData.set(true)"
+      title="Preview sample data on canvas">Sample Data</button>
+  </div>
+  <span class="rib-label">Zoom:</span>
+  <select class="rib-select" style="width:74px" [(ngModel)]="zoom">
+    <option [ngValue]="0.75">75%</option>
+    <option [ngValue]="1">100%</option>
+    <option [ngValue]="1.25">125%</option>
+  </select>
+  <span class="rib-sep"></span>
+  <span class="rib-label">Themes:</span>
+  <button class="theme-pill" style="--tc:#1E3A8A" (click)="applyTheme('navy')"><span></span>Navy</button>
+  <button class="theme-pill" style="--tc:#0F766E" (click)="applyTheme('emerald')"><span></span>Emerald</button>
+  <button class="theme-pill" style="--tc:#1E293B" (click)="applyTheme('classic')"><span></span>Classic</button>
+  <button class="theme-pill" style="--tc:#B45309" (click)="applyTheme('amber')"><span></span>Amber</button>
+  }
+
+  @if (ribbonTab() === 'insert') {
+  <button class="btn btn-sm btn-outline" (click)="addTextbox()">+ Textbox</button>
+  <button class="btn btn-sm" [class.btn-primary]="drawLineMode" [class.btn-outline]="!drawLineMode" (click)="addLine()"
+    title="Click then drag in any section to draw a straight line">
+    {{ drawLineMode ? '✎ Drawing Line (Esc)' : '✎ Draw Line' }}
+  </button>
+  <button class="btn btn-sm btn-outline" (click)="addBox()">+ Box</button>
+  <button class="btn btn-sm btn-outline" (click)="addSummary()">+ Add Total</button>
+  <button class="btn btn-sm btn-outline" (click)="addPageNumbers()">+ Page Numbers</button>
+  @if (d.Columns.length > 0) {
+  <button class="btn btn-sm btn-outline" (click)="addColumn()">+ Add Column</button>
+  }
+  <span class="rib-sep"></span>
+  <button class="btn btn-sm btn-outline" (click)="openFormulaBuilder()" title="Create a new Formula Field (x+1)">+
+    Formula (ƒ)</button>
+  <button class="btn btn-sm btn-outline" (click)="openRunningTotalModal()"
+    title="Create a new Running Total Field (Σ)">+ Running Total (Σ)</button>
+  <button class="btn btn-sm btn-outline" (click)="openParamModal()" title="Create a new Parameter Field (?)">+ Parameter
+    (?)</button>
+  <span class="rib-sep"></span>
+  <button class="btn btn-sm btn-outline" (click)="insertCrystalObject('Picture')">+ Picture</button>
+  <button class="btn btn-sm btn-outline" (click)="insertCrystalObject('Chart')">+ Chart</button>
+  <button class="btn btn-sm btn-outline" (click)="insertCrystalObject('CrossTab')">+ Cross-Tab</button>
+  <button class="btn btn-sm btn-outline" (click)="insertCrystalObject('Subreport')">+ Subreport</button>
+  }
+
+  @if (ribbonTab() === 'layout') {
+  <span class="rib-label">Gap:</span>
+  <select class="rib-select" style="width:74px" [(ngModel)]="smartGapIn">
+    <option [ngValue]="0.04">0.04"</option>
+    <option [ngValue]="0.08">0.08"</option>
+    <option [ngValue]="0.12">0.12"</option>
+    <option [ngValue]="0.2">0.20"</option>
+  </select>
+  <label class="rib-check" title="Automatically add Header label when dropping field into Details"><input
+      type="checkbox" [ngModel]="autoPairHeader()" (ngModelChange)="autoPairHeader.set($event)" /> Auto-Pair
+    Header</label>
+  <span class="rib-sep"></span>
+  <button class="btn btn-sm btn-outline" (click)="openSectionExpert()">Section Expert...</button>
+  <button class="btn btn-sm btn-outline" (click)="openPageSetup()">Page Setup...</button>
+  <span class="rib-sep"></span>
+  <label class="rib-check"><input type="checkbox" [ngModel]="snapToGrid()" (ngModelChange)="snapToGrid.set($event)" />
+    Snap</label>
+  <span class="rib-sep"></span>
+  <span class="rib-label">Align ({{ selectedItems().length }}):</span>
+  <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('left')">Left</button>
+  <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('center')">Center</button>
+  <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('right')">Right</button>
+  <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('top')">Top</button>
+  <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('middle')">Middle</button>
+  <button class="rib-btn" [disabled]="selectedItems().length < 2" (click)="alignSelected('bottom')">Bottom</button>
+  <span class="rib-sep"></span>
+  <button class="rib-btn" [disabled]="selectedItems().length < 3" (click)="distributeSelected('horizontal')">Dist
+    H</button>
+  <button class="rib-btn" [disabled]="selectedItems().length < 3" (click)="distributeSelected('vertical')">Dist
+    V</button>
+  }
+
+  @if (ribbonTab() === 'data') {
+  <button class="btn btn-sm btn-outline" (click)="openGroupExpert()">Group Expert...</button>
+  <button class="btn btn-sm btn-outline" (click)="openSortExpert()">Sort Expert...</button>
+  <button class="btn btn-sm btn-outline" (click)="openSelectExpert('record')">Select Formula: Record...</button>
+  <button class="btn btn-sm btn-outline" (click)="openSelectExpert('group')">Select Formula: Group...</button>
+  <button class="btn btn-sm btn-outline" (click)="openVerifyDatabaseModal()"
+    title="Check if .TTX schema is up to date or load a local .TTX file">Verify Database...</button>
+  }
+
+  @if (ribbonTab() === 'review') {
+  <button class="btn btn-sm btn-outline" (click)="runHealthCheck()">Print Health Check</button>
+  <button class="btn btn-sm btn-warn" (click)="saveDraft()">Save Draft</button>
+  <button class="btn btn-sm btn-primary" (click)="showPublishModal = true">Publish Live</button>
+  }
+</div>
+
+<!-- CONTEXTUAL FORMATTING TOOLBAR (ONLY SHOWN WHEN AN ITEM IS SELECTED) -->
+@if (selectedTextbox(); as tb) {
+<div class="format-ribbon contextual-bar">
+  <span class="ctx-tag">{{ tb.ObjectType || 'Text' }}: {{ tb.Name }}</span>
+  @if (tb.ObjectType === 'Line') {
+  <button class="rib-btn" (click)="openFormatLineModal(tb)"
+    title="Open Format Line Editor (Style, Hairline/Width, Color)">Format Line...</button>
+  <span class="muted-sm">{{ getLineWidthLabel(tb.LineWidthPt ?? 0.5) }} · {{ tb.BorderStyle || 'Solid' }}</span>
+  <label class="rib-color" title="Line Color">Color <input type="color" [(ngModel)]="tb.Color" /></label>
+  <button class="rib-btn" [class.active]="tb.Hidden" (click)="tb.Hidden = !tb.Hidden">Suppress</button>
+  <button class="rib-btn" (click)="duplicateSelected()">Duplicate</button>
+  <button class="rib-btn rib-del" (click)="deleteSelected()">Delete</button>
+  } @else {
+  <select class="rib-select" style="width:125px" [(ngModel)]="tb.FontFamily">
+    <option value="Arial">Arial</option>
+    <option value="Segoe UI">Segoe UI</option>
+    <option value="Inter">Inter</option>
+    <option value="Times New Roman">Times New Roman</option>
+    <option value="Courier New">Courier New</option>
+  </select>
+  <select class="rib-select" style="width:68px" [(ngModel)]="tb.FontSize">
+    <option value="8pt">8pt</option>
+    <option value="9pt">9pt</option>
+    <option value="10pt">10pt</option>
+    <option value="11pt">11pt</option>
+    <option value="12pt">12pt</option>
+    <option value="14pt">14pt</option>
+    <option value="16pt">16pt</option>
+    <option value="18pt">18pt</option>
+    <option value="20pt">20pt</option>
+  </select>
+  <span class="rib-sep"></span>
+  <button class="rib-btn" [class.active]="tb.FontWeight === 'Bold'"
+    (click)="tb.FontWeight = tb.FontWeight === 'Bold' ? 'Normal' : 'Bold'"><strong>B</strong></button>
+  <button class="rib-btn" [class.active]="tb.FontStyle === 'Italic'"
+    (click)="tb.FontStyle = tb.FontStyle === 'Italic' ? 'Normal' : 'Italic'"><em>I</em></button>
+  <button class="rib-btn" [class.active]="tb.Underline" (click)="tb.Underline = !tb.Underline"><u>U</u></button>
+  <span class="rib-sep"></span>
+  <button class="rib-btn" [class.active]="tb.TextAlign === 'Left'" (click)="tb.TextAlign = 'Left'">L</button>
+  <button class="rib-btn" [class.active]="tb.TextAlign === 'Center'" (click)="tb.TextAlign = 'Center'">C</button>
+  <button class="rib-btn" [class.active]="tb.TextAlign === 'Right'" (click)="tb.TextAlign = 'Right'">R</button>
+  <span class="rib-sep"></span>
+  <label class="rib-color" title="Text Color">A <input type="color" [(ngModel)]="tb.Color" /></label>
+  <label class="rib-color" title="Fill Color">Fill <input type="color"
+      [ngModel]="tb.BackgroundColor === 'Transparent' ? '#ffffff' : tb.BackgroundColor"
+      (ngModelChange)="tb.BackgroundColor = $event" /></label>
+  <button class="rib-btn" [class.active]="tb.BorderStyle === 'Solid'"
+    (click)="tb.BorderStyle = tb.BorderStyle === 'Solid' ? 'None' : 'Solid'">Box</button>
+  <button class="rib-btn" [class.active]="tb.Hidden" (click)="tb.Hidden = !tb.Hidden">Hide</button>
+  <button class="rib-btn" (click)="openFormatEditor()" title="Crystal Format Editor">Format Object...</button>
+  <button class="rib-btn" (click)="duplicateSelected()">Duplicate</button>
+  <button class="rib-btn rib-del" (click)="deleteSelected()">Delete</button>
+  }
+  @if (linkedColumnItems().length > 0) {
+  <span class="rib-sep"></span>
+  <span class="col-link-badge">Column Linked ({{ linkedColumnItems().length + 1 }} cells)</span>
+  <button class="rib-btn" (click)="ungroupColumn()">Ungroup Column</button>
+  }
+</div>
+} @else if (selectedColumn(); as col) {
+<div class="format-ribbon contextual-bar">
+  <span class="ctx-tag">Column: {{ col.HeaderText }}</span>
+  <button class="rib-btn" [class.active]="col.TextAlign === 'Left'" (click)="col.TextAlign = 'Left'">L</button>
+  <button class="rib-btn" [class.active]="col.TextAlign === 'Center'" (click)="col.TextAlign = 'Center'">C</button>
+  <button class="rib-btn" [class.active]="col.TextAlign === 'Right'" (click)="col.TextAlign = 'Right'">R</button>
+  <label class="rib-color" title="Header Background">BG <input type="color" [(ngModel)]="col.HeaderBgColor" /></label>
+  <button class="rib-btn" [class.active]="col.Hidden" (click)="col.Hidden = !col.Hidden">{{ col.Hidden ? 'Show Column' :
+    'Hide Column' }}</button>
+</div>
+}
+
+@if (healthResult(); as hr) {
+<div class="health-banner" [class.health-err]="!hr.IsHealthy">
+  <div>
+    <strong>Print Health Check:</strong>
+    @for (issue of hr.Issues; track issue.Message) {
+    <span class="health-item">[{{ issue.Severity }}] {{ issue.Message }}</span>
     }
+  </div>
+  <button class="btn btn-sm btn-outline" (click)="healthResult.set(null)">Dismiss</button>
+</div>
+}
 
-    @if (healthResult(); as hr) {
-      <div class="health-banner" [class.health-err]="!hr.IsHealthy">
-        <div>
-          <strong>Print Health Check:</strong>
-          @for (issue of hr.Issues; track issue.Message) {
-            <span class="health-item">[{{ issue.Severity }}] {{ issue.Message }}</span>
+<div class="designer-grid-full"
+  [style.gridTemplateColumns]="showLeftExplorer() ? '230px minmax(0, 1fr) 320px' : 'minmax(0, 1fr) 320px'"
+  (mousemove)="onCanvasMouseMove($event)" (mouseup)="stopDrag()">
+  <!-- COLLAPSIBLE LEFT REPORT EXPLORER (CRYSTAL STYLE) -->
+  @if (showLeftExplorer()) {
+  <aside class="panel panel-left">
+    <div class="panel-section">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <h4 style="margin:0;">Sections ({{ d.Sections.length }})</h4>
+        <button class="btn btn-sm btn-outline" (click)="openSectionExpert()"
+          title="Open Crystal Section Expert">Expert</button>
+      </div>
+      <div class="element-list">
+        @for (sec of d.Sections; track $index) {
+        <div class="el-item" [class.selected]="selectedSection() === sec"
+          [class.sec-drop-invalid]="secDropInvalidIdx === $index" draggable="true"
+          (dragstart)="onSectionDragStart($index, $event)" (dragover)="onSectionDragOver($index, $event)"
+          (dragend)="onSectionDragEnd()" (drop)="onSectionDrop($index, $event)" (click)="selectSection(sec, $index)"
+          (dblclick)="openSectionExpert(sec)" title="Drag to reorder section / Double-click for Section Expert">
+          <span class="drag-grip">⋮⋮</span>
+          <span class="el-dot">S</span>
+          <span class="el-name">{{ sec.Name }}</span>
+          @if (sec.Suppressed) { <span class="hidden-tag">Suppressed</span> }
+        </div>
+        }
+      </div>
+    </div>
+  </aside>
+  }
+  <!-- FULL-WIDTH WYSIWYG DESIGN SURFACE -->
+  <section class="canvas-area" (click)="closeSectionMenu()">
+    <div class="crystal-sheet" [style.width.px]="(d.PageSetup.Orientation === 'Landscape' ? 1140 : 940) * zoom">
+      @if (true) {
+      <div class="crystal-ruler-row">
+        <div class="gutter-spacer">Design</div>
+        <div class="ruler-track">
+          @for (tick of rulerTicks; track tick) {
+          <span class="ruler-tick" [style.left.px]="tick * pxPerInch * zoom">{{ tick }}in</span>
           }
         </div>
-        <button class="btn btn-sm btn-outline" (click)="healthResult.set(null)">Dismiss</button>
       </div>
-    }
-
-    <div class="designer-grid-full" [style.gridTemplateColumns]="showLeftExplorer() ? '230px minmax(0, 1fr) 320px' : 'minmax(0, 1fr) 320px'" (mousemove)="onCanvasMouseMove($event)" (mouseup)="stopDrag()">
-      <!-- COLLAPSIBLE LEFT REPORT EXPLORER (CRYSTAL STYLE) -->
-      @if (showLeftExplorer()) {
-        <aside class="panel panel-left">
-          <div class="panel-section">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-              <h4 style="margin:0;">Sections ({{ d.Sections.length }})</h4>
-              <button class="btn btn-sm btn-outline" (click)="openSectionExpert()" title="Open Crystal Section Expert">Expert</button>
-            </div>
-            <div class="element-list">
-              @for (sec of d.Sections; track $index) {
-                <div class="el-item" [class.selected]="selectedSection() === sec" (click)="selectSection(sec, $index)" (dblclick)="openSectionExpert(sec)">
-                  <span class="el-dot">S</span>
-                  <span class="el-name">{{ sec.Name }}</span>
-                  @if (sec.Suppressed) { <span class="hidden-tag">Suppressed</span> }
-                </div>
-              }
-            </div>
-          </div>
-        </aside>
       }
-      <!-- FULL-WIDTH WYSIWYG DESIGN SURFACE -->
-      <section class="canvas-area" (click)="closeSectionMenu()">
-        <div class="crystal-sheet" [style.width.px]="(d.PageSetup.Orientation === 'Landscape' ? 1140 : 940) * zoom">
+
+      @for (sec of d.Sections; track $index) {
+      @if (true) {
+      <div [id]="'band-row-' + $index" class="band-row" [class.band-selected]="selectedSection() === sec">
+        <div class="band-gutter" [class.sec-drop-invalid]="secDropInvalidIdx === $index" style="cursor:grab;"
+          draggable="true" (dragstart)="onSectionDragStart($index, $event)"
+          (dragover)="onSectionDragOver($index, $event)" (dragend)="onSectionDragEnd()"
+          (drop)="onSectionDrop($index, $event)" (click)="selectSection(sec, $index)"
+          (dblclick)="openSectionExpert(sec)" (contextmenu)="openSectionMenu(sec, $event)"
+          [title]="'Drag to reorder section / Double-click for Section Expert / Right-click for Menu'">
+          <span style="display:flex;align-items:center;gap:5px;">
+            <span class="drag-grip">⋮⋮</span>
+            <span>{{ sec.Name }}</span>
+          </span>
+          @if (sec.Suppressed) { <small class="sup-pill">Suppressed</small> }
+        </div>
+
+        <div class="band-canvas" [class.band-hatched]="sec.Suppressed" [class.band-pencil]="drawLineMode"
+          [style.background]="!sec.Suppressed && sec.BackgroundColor && sec.BackgroundColor !== 'Transparent' ? sec.BackgroundColor : null"
+          [style.minHeight.px]="(sec.Kind === 'Detail' && d.Columns.length > 0 ? 110 : sec.HeightIn * pxPerInch) * zoom"
+          (dragover)="$event.preventDefault()" (drop)="onBandDrop(sec, $event)"
+          (mousedown)="onBandMouseDown(sec, $event)" (click)="selectSection(sec)">
+
+          @if (drawingLine && drawingLine.sec === sec) {
+          <div class="cr-line-preview" [style.left.px]="getDrawingPreviewLeftPx()"
+            [style.top.px]="getDrawingPreviewTopPx()" [style.width.px]="getDrawingPreviewWidthPx()"></div>
+          }
+
+          @for (tb of sec.Items; track tb.Name) {
           @if (true) {
-            <div class="crystal-ruler-row">
-              <div class="gutter-spacer">Design</div>
-              <div class="ruler-track">
-                @for (tick of rulerTicks; track tick) {
-                  <span class="ruler-tick" [style.left.px]="tick * pxPerInch * zoom">{{ tick }}in</span>
-                }
-              </div>
-            </div>
-          }
-
-          @for (sec of d.Sections; track $index) {
-            @if (true) {
-              <div [id]="'band-row-' + $index" class="band-row" [class.band-selected]="selectedSection() === sec">
-                <div
-                  class="band-gutter"
-                  (click)="selectSection(sec, $index)"
-                  (dblclick)="openSectionExpert(sec)"
-                  (contextmenu)="openSectionMenu(sec, $event)"
-                  [title]="'Double-click for Section Expert / Right-click for Section Menu'">
-                  <span>{{ sec.Name }}</span>
-                  @if (sec.Suppressed) { <small class="sup-pill">Suppressed</small> }
-                </div>
-
-                <div
-                  class="band-canvas"
-                  [class.band-hatched]="sec.Suppressed"
-                  [style.background]="!sec.Suppressed && sec.BackgroundColor && sec.BackgroundColor !== 'Transparent' ? sec.BackgroundColor : null"
-                  [style.minHeight.px]="(sec.Kind === 'Detail' && d.Columns.length > 0 ? 110 : sec.HeightIn * pxPerInch) * zoom"
-                  (dragover)="$event.preventDefault()"
-                  (drop)="onBandDrop(sec, $event)"
-                  (click)="selectSection(sec)">
-
-                  @for (tb of sec.Items; track tb.Name) {
-                    @if (true) {
-                      <div
-                        class="cr-object"
-                        [class.cr-field]="tb.ObjectType === 'Field' || tb.ObjectType === 'Formula'"
-                        [class.cr-line]="tb.ObjectType === 'Line'"
-                        [class.cr-selected]="isSelected(tb)"
-                        [class.cr-col-linked]="isColLinked(tb)"
-                        [class.cr-suppressed]="tb.Hidden"
-                        [style.left.px]="tb.LeftIn * pxPerInch * zoom"
-                        [style.top.px]="tb.TopIn * pxPerInch * zoom"
-                        [style.minWidth.px]="tb.WidthIn * pxPerInch * zoom"
-                        [style.minHeight.px]="(tb.ObjectType === 'Line' ? 0.04 : tb.HeightIn) * pxPerInch * zoom"
-                        [style.fontFamily]="tb.FontFamily"
-                        [style.fontSize]="tb.FontSize"
-                        [style.fontWeight]="tb.FontWeight"
-                        [style.fontStyle]="tb.FontStyle"
-                        [style.textDecoration]="tb.Underline ? 'underline' : 'none'"
-                        [style.color]="tb.Color"
-                        [style.backgroundColor]="tb.ObjectType === 'Line' ? tb.Color : (tb.BackgroundColor || 'transparent')"
-                        [style.textAlign]="tb.TextAlign"
-                        [style.borderStyle]="tb.BorderStyle === 'Solid' ? 'solid' : 'dashed'"
-                        [title]="tb.Value"
-                        (mousedown)="startDrag(tb, sec, $event)"
-                        (click)="selectTextbox(tb, sec, $event)"
-                        (dblclick)="editingInlineName.set(tb.Name)">
-                        @if (tb.ObjectType !== 'Line') {
-                          @if (editingInlineName() === tb.Name) {
-                            <input
-                              class="inline-edit-input"
-                              [(ngModel)]="tb.Value"
-                              (blur)="editingInlineName.set(null)"
-                              (keyup.enter)="editingInlineName.set(null)" />
-                          } @else {
-                            <span class="cr-text">
-                              @if (tb.ObjectType === 'Formula' && !showSampleData()) {
-                                <span class="fn-badge">ƒ</span>
-                              }
-                              {{ friendlyValue(tb) }}
-                            </span>
-                          }
-                        }
-                        @if (selectedTextbox()?.Name === tb.Name) {
-                          <span class="resize-handle" (mousedown)="startResize(tb, $event)" title="Drag to resize"></span>
-                          <span class="resize-handle-e" (mousedown)="startResize(tb, $event)" title="Drag right edge to widen"></span>
-                        }
-                      </div>
-                    }
-                  }
-
-                  @if (sec.Kind === 'Detail' && d.Columns.length > 0) {
-                    <table class="canvas-table">
-                      <thead>
-                        <tr>
-                          @for (col of d.Columns; track col.Index) {
-                            @if (!col.Hidden) {
-                              <th
-                                [class.selected-box]="selectedColumn()?.Index === col.Index"
-                                [style.backgroundColor]="col.HeaderBgColor || '#1E3A8A'"
-                                [style.color]="col.HeaderTextColor || '#FFFFFF'"
-                                (click)="selectColumn(col, $event)">
-                                {{ col.HeaderText }}
-                              </th>
-                            }
-                          }
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          @for (col of d.Columns; track col.Index) {
-                            @if (!col.Hidden) {
-                              <td [style.textAlign]="col.TextAlign || 'Left'" [title]="col.FieldExpression" (click)="selectColumn(col, $event)">
-                                <span class="field-pill">{{ getSampleCell(col) }}</span>
-                              </td>
-                            }
-                          }
-                        </tr>
-                      </tbody>
-                    </table>
-                  }
-
-                  @if (guideXIn() !== null) {
-                    <div class="align-guide-x" [style.left.px]="guideXIn()! * pxPerInch * zoom"></div>
-                  }
-                  @if (guideYIn() !== null) {
-                    <div class="align-guide-y" [style.top.px]="guideYIn()! * pxPerInch * zoom"></div>
-                  }
-
-                  @if (true) {
-                    <div class="band-resizer" (mousedown)="startSectionResize(sec, $event)" title="Drag to resize section height"></div>
-                  }
-                </div>
-              </div>
-            }
-          }
-        </div>
-      </section>
-
-      <!-- RIGHT PANEL: PROPERTIES, FIELD EXPLORER & AI COPILOT -->
-      <aside class="panel panel-right">
-        <div class="right-tabs">
-          <button [class.active]="rightTab() === 'props'" (click)="rightTab.set('props')">Properties</button>
-          <button [class.active]="rightTab() === 'fields'" (click)="rightTab.set('fields')">Field Explorer</button>
-          <button [class.active]="rightTab() === 'ai'" (click)="rightTab.set('ai')">
-            <span class="ai-spark">✦</span> AI Copilot
-          </button>
-        </div>
-
-        @if (rightTab() === 'fields') {
-          <div class="fields-panel" style="display:grid;gap:14px;">
-            <div>
-              <div class="prop-title">{{ d.TtxFields?.length ? 'Database / TTX Fields (' + d.TtxFields?.length + ')' : 'Database Fields (' + d.AvailableFields.length + ')' }}</div>
-              <div class="ttx-list" style="max-height:260px;">
-                @if (d.TtxFields && d.TtxFields.length > 0) {
-                  @for (tf of d.TtxFields; track tf.Name) {
-                    <div class="ttx-row" draggable="true" (dragstart)="onFieldDragStart(tf.Name, $event)" title="Drag onto canvas or click + Insert">
-                      <div>
-                        <div class="ttx-name">{{ tf.Name }}</div>
-                        <div class="muted-sm">{{ tf.DataType }}{{ tf.Length ? ' (' + tf.Length + ')' : '' }}</div>
-                      </div>
-                      <div style="display:flex;align-items:center;gap:4px;">
-                        @if (!tf.IsUsedInReport) { <span class="badge badge-warn">Unused</span> }
-                        <button class="btn btn-sm btn-outline" (click)="insertField(tf.Name)">+</button>
-                      </div>
-                    </div>
-                  }
-                } @else {
-                  @for (f of d.AvailableFields; track f) {
-                    <div class="ttx-row" draggable="true" (dragstart)="onFieldDragStart(f, $event)" title="Drag onto canvas or click + Insert">
-                      <span class="ttx-name">{{ f }}</span>
-                      <button class="btn btn-sm btn-outline" (click)="insertField(f)">+</button>
-                    </div>
-                  }
-                }
-              </div>
-            </div>
-
-            <div>
-              <div style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;" (click)="explorerGroupOpen.special = !explorerGroupOpen.special">
-                <div class="prop-title" style="margin:0;">Special Fields</div>
-                <span class="muted-sm">{{ explorerGroupOpen.special ? '▾' : '▸' }}</span>
-              </div>
-              @if (explorerGroupOpen.special) {
-                <div class="ttx-list" style="margin-top:6px;">
-                  @for (sf of specialFields; track sf.name) {
-                    <div class="ttx-row" (click)="insertSpecialField(sf)" title="Click to insert Special Field">
-                      <span class="ttx-name">{{ sf.name }}</span>
-                      <button class="btn btn-sm btn-outline">+</button>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-
-            <div>
-              <div style="display:flex;align-items:center;justify-content:space-between;">
-                <div class="prop-title" style="margin:0;cursor:pointer;" (click)="explorerGroupOpen.param = !explorerGroupOpen.param">Parameters ({{ d.Parameters?.length || 0 }})</div>
-                <button class="btn btn-sm btn-outline" (click)="openParamModal()">+ New</button>
-              </div>
-              @if (explorerGroupOpen.param && d.Parameters?.length) {
-                <div class="ttx-list" style="margin-top:6px;">
-                  @for (p of d.Parameters; track p.Name) {
-                    <div class="ttx-row" (click)="insertField('?' + p.Name)" title="Click to insert Parameter">
-                      <span class="ttx-name">?{{ p.Name }}</span>
-                      <span class="muted-sm">{{ p.DataType }}</span>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-
-            <div>
-              <div style="display:flex;align-items:center;justify-content:space-between;">
-                <div class="prop-title" style="margin:0;cursor:pointer;" (click)="explorerGroupOpen.running = !explorerGroupOpen.running">Running Totals ({{ d.RunningTotals?.length || 0 }})</div>
-                <button class="btn btn-sm btn-outline" (click)="openRunningTotalModal()">+ New</button>
-              </div>
-              @if (explorerGroupOpen.running && d.RunningTotals?.length) {
-                <div class="ttx-list" style="margin-top:6px;">
-                  @for (rt of d.RunningTotals; track rt.Name) {
-                    <div class="ttx-row" (click)="insertField('#' + rt.Name)" title="Click to insert Running Total">
-                      <span class="ttx-name">#{{ rt.Name }}</span>
-                      <span class="muted-sm">{{ rt.SummaryType }}</span>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          </div>
-        }
-
-        @if (rightTab() === 'props') {
-          @if (selectedTextbox(); as tb) {
-            <div class="prop-form">
-              <div class="prop-title">{{ tb.ObjectType || 'Text' }}: <code>{{ tb.Name }}</code></div>
-
-              <div class="acc-group">
-                <button class="acc-head" (click)="toggleGroup('text')"><span>Text</span><span>{{ openGroups.text ? '−' : '+' }}</span></button>
-                @if (openGroups.text) {
-                  <div class="acc-body">
-                    <label>Content</label>
-                    <input [(ngModel)]="tb.Value" />
-                    <div class="form-row-2" style="margin-top:8px;">
-                      <div>
-                        <label>Font</label>
-                        <select [(ngModel)]="tb.FontFamily">
-                          <option value="Arial">Arial</option><option value="Segoe UI">Segoe UI</option>
-                          <option value="Inter">Inter</option><option value="Times New Roman">Times New Roman</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label>Size</label>
-                        <select [(ngModel)]="tb.FontSize">
-                          <option value="8pt">8pt</option><option value="9pt">9pt</option><option value="10pt">10pt</option>
-                          <option value="12pt">12pt</option><option value="14pt">14pt</option><option value="16pt">16pt</option>
-                          <option value="18pt">18pt</option><option value="20pt">20pt</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                }
-              </div>
-
-              <div class="acc-group">
-                <button class="acc-head" (click)="toggleGroup('position')"><span>Position</span><span>{{ openGroups.position ? '−' : '+' }}</span></button>
-                @if (openGroups.position) {
-                  <div class="acc-body">
-                    <div class="form-row-2">
-                      <div><label>Left (in)</label><input type="number" step="0.05" [(ngModel)]="tb.LeftIn" /></div>
-                      <div><label>Top (in)</label><input type="number" step="0.05" [(ngModel)]="tb.TopIn" /></div>
-                    </div>
-                    <div class="form-row-2" style="margin-top:8px;">
-                      <div><label>Width (in)</label><input type="number" step="0.1" [(ngModel)]="tb.WidthIn" /></div>
-                      <div><label>Height (in)</label><input type="number" step="0.05" [(ngModel)]="tb.HeightIn" /></div>
-                    </div>
-                  </div>
-                }
-              </div>
-
-              <div class="acc-group">
-                <button class="acc-head" (click)="toggleGroup('appearance')"><span>Appearance</span><span>{{ openGroups.appearance ? '−' : '+' }}</span></button>
-                @if (openGroups.appearance) {
-                  <div class="acc-body">
-                    <div class="form-row-2">
-                      <div><label>Text Color</label><input type="color" [(ngModel)]="tb.Color" /></div>
-                      <div><label>Fill Color</label><input type="color" [ngModel]="tb.BackgroundColor === 'Transparent' ? '#ffffff' : tb.BackgroundColor" (ngModelChange)="tb.BackgroundColor = $event" /></div>
-                    </div>
-                    <div class="form-row-2" style="margin-top:8px;">
-                      <div>
-                        <label>Align</label>
-                        <select [(ngModel)]="tb.TextAlign">
-                          <option value="Left">Left</option><option value="Center">Center</option><option value="Right">Right</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label>Border</label>
-                        <select [(ngModel)]="tb.BorderStyle">
-                          <option value="None">None</option><option value="Solid">Solid Box</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                }
-              </div>
-
-              <div class="acc-group">
-                <button class="acc-head" (click)="toggleGroup('visibility')"><span>Visibility</span><span>{{ openGroups.visibility ? '−' : '+' }}</span></button>
-                @if (openGroups.visibility) {
-                  <div class="acc-body">
-                    <label>Display Rule</label>
-                    <select [(ngModel)]="visMode" (ngModelChange)="applyVisibilityMode(tb)">
-                      <option value="show">Always Show</option>
-                      <option value="hide">Always Hide (Suppress)</option>
-                      <option value="cond">Hide When Condition...</option>
-                    </select>
-                    @if (visMode === 'cond') {
-                      <div class="cond-box">
-                        <select [(ngModel)]="visField">
-                          @for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option> }
-                        </select>
-                        <div class="form-row-2" style="margin-top:6px;">
-                          <select [(ngModel)]="visOp"><option value="==">Equals</option><option value="!=">Not Equals</option><option value="<=">&lt;=</option></select>
-                          <input [(ngModel)]="visVal" placeholder="0" />
-                        </div>
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-
-              @if (true) {
-                <div class="acc-group">
-                  <button class="acc-head" (click)="toggleGroup('advanced')"><span>Advanced (Formula)</span><span>{{ openGroups.advanced ? '−' : '+' }}</span></button>
-                  @if (openGroups.advanced) {
-                    <div class="acc-body">
-                      <label>Raw Expression / Formula</label>
-                      <input [(ngModel)]="tb.Value" />
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-          } @else if (selectedColumn(); as col) {
-            <div class="prop-form">
-              <div class="prop-title">Column: <strong>{{ col.HeaderText }}</strong></div>
-              <label>Header Label</label><input [(ngModel)]="col.HeaderText" />
-              <label style="margin-top:10px;">Field Expression</label><input [(ngModel)]="col.FieldExpression" />
-              <div class="form-row-2" style="margin-top:10px;">
-                <div><label>Width</label><input [(ngModel)]="col.Width" /></div>
-                <div>
-                  <label>Align</label>
-                  <select [(ngModel)]="col.TextAlign">
-                    <option value="Left">Left</option><option value="Center">Center</option><option value="Right">Right</option>
-                  </select>
-                </div>
-              </div>
-              <label class="checkbox-row"><input type="checkbox" [(ngModel)]="col.Hidden" /> Hide Column</label>
-            </div>
-          } @else if (selectedSection(); as sec) {
-            <div class="prop-form">
-              <div class="prop-title">Section: <strong>{{ sec.Name }}</strong></div>
-              @if (true) {
-                <label>Section Height (in)</label>
-                <input type="number" step="0.05" min="0.2" [(ngModel)]="sec.HeightIn" />
-                <label class="checkbox-row"><input type="checkbox" [(ngModel)]="sec.Suppressed" /> Suppress (Hide Section)</label>
+          <div class="cr-object" [class.cr-field]="tb.ObjectType === 'Field' || tb.ObjectType === 'Formula'"
+            [class.cr-line]="tb.ObjectType === 'Line'" [class.cr-selected]="isSelected(tb)"
+            [class.cr-col-linked]="isColLinked(tb)" [class.cr-suppressed]="tb.Hidden"
+            [style.left.px]="tb.LeftIn * pxPerInch * zoom" [style.top.px]="tb.TopIn * pxPerInch * zoom"
+            [style.width.px]="tb.WidthIn * pxPerInch * zoom"
+            [style.height.px]="tb.ObjectType === 'Line' ? getLineHeightPx(tb) : tb.HeightIn * pxPerInch * zoom"
+            [style.fontFamily]="tb.FontFamily" [style.fontSize]="tb.FontSize" [style.fontWeight]="tb.FontWeight"
+            [style.fontStyle]="tb.FontStyle" [style.textDecoration]="tb.Underline ? 'underline' : 'none'"
+            [style.color]="tb.Color"
+            [style.backgroundColor]="tb.ObjectType === 'Line' ? 'transparent' : (tb.BackgroundColor || 'transparent')"
+            [style.textAlign]="tb.TextAlign"
+            [style.borderStyle]="tb.ObjectType === 'Line' ? 'none' : (tb.BorderStyle === 'Solid' ? 'solid' : 'dashed')"
+            [title]="tb.ObjectType === 'Line' ? 'Double-click to Format Line' : tb.Value"
+            (mousedown)="startDrag(tb, sec, $event)" (click)="selectTextbox(tb, sec, $event)"
+            (dblclick)="onObjectDoubleClick(tb)">
+            @if (tb.ObjectType === 'Line') {
+            <div class="cr-line-stroke" [style.borderTop]="getLineBorderTop(tb)"></div>
+            } @else {
+            @if (editingInlineName() === tb.Name) {
+            <input class="inline-edit-input" [(ngModel)]="tb.Value" (blur)="editingInlineName.set(null)"
+              (keyup.enter)="editingInlineName.set(null)" />
+            } @else {
+            @if (tb.ObjectType === 'Picture' && tb.ImageDataUrl) {
+            <img [src]="tb.ImageDataUrl" [alt]="tb.Value"
+              style="width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;" />
+            } @else if (tb.ObjectType === 'Chart') {
+            <div
+              style="width:100%;height:100%;display:flex;flex-direction:column;padding:4px;box-sizing:border-box;background:#fff;pointer-events:none;">
+              <div
+                style="font-size:9px;font-weight:700;color:#1e3a8a;text-align:center;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                {{ tb.Value }}</div>
+              @if (tb.ChartType === 'Pie') {
+              <svg viewBox="0 0 100 60" style="flex:1;width:100%;">
+                <circle cx="50" cy="30" r="22" fill="#3b82f6" />
+                <path d="M50,30 L50,8 A22,22 0 0,1 70,38 Z" fill="#10b981" />
+                <path d="M50,30 L70,38 A22,22 0 0,1 35,46 Z" fill="#f59e0b" />
+              </svg>
+              } @else if (tb.ChartType === 'Line') {
+              <svg viewBox="0 0 120 50" style="flex:1;width:100%;">
+                <polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="8,40 32,26 58,32 84,12 112,18" />
+                <circle cx="8" cy="40" r="2.5" fill="#1e3a8a" />
+                <circle cx="32" cy="26" r="2.5" fill="#1e3a8a" />
+                <circle cx="58" cy="32" r="2.5" fill="#1e3a8a" />
+                <circle cx="84" cy="12" r="2.5" fill="#1e3a8a" />
+                <circle cx="112" cy="18" r="2.5" fill="#1e3a8a" />
+              </svg>
               } @else {
-                <p class="muted">Click any text, field, or table column on the page to edit it, or switch to Pro Mode for section controls.</p>
+              <svg viewBox="0 0 120 50" style="flex:1;width:100%;">
+                <rect x="10" y="22" width="16" height="24" rx="2" fill="#3b82f6" />
+                <rect x="34" y="10" width="16" height="36" rx="2" fill="#2563eb" />
+                <rect x="58" y="16" width="16" height="30" rx="2" fill="#1d4ed8" />
+                <rect x="82" y="6" width="16" height="40" rx="2" fill="#0d9488" />
+              </svg>
               }
             </div>
-          }
-        }
-
-        @if (rightTab() === 'ai') {
-          <div class="ai-panel">
-            <div class="ai-prompts">
-              <button class="chip-btn" (click)="sendAiPrompt('Change title to GST TAX INVOICE and make it 20pt bold red')">GST Title + Red 20pt</button>
-              <button class="chip-btn" (click)="sendAiPrompt('Hide Discount column')">Hide Discount</button>
-              <button class="chip-btn" (click)="sendAiPrompt('Rename Qty to Quantity')">Qty -> Quantity</button>
-              <button class="chip-btn" (click)="sendAiPrompt('Switch to Landscape')">Landscape</button>
+            } @else if (tb.ObjectType === 'CrossTab') {
+            <div
+              style="width:100%;height:100%;padding:3px;box-sizing:border-box;background:#fff;font-size:8px;line-height:1.25;overflow:hidden;pointer-events:none;">
+              <div style="font-weight:700;color:#1e3a8a;border-bottom:1px solid #cbd5e1;padding-bottom:2px;">Cross-Tab:
+                {{ tb.CrossTabRowField }} × {{ tb.CrossTabColField }}</div>
+              <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:2px;margin-top:3px;color:#334155;">
+                <strong>{{ tb.CrossTabRowField }}</strong><strong>{{ tb.CrossTabColField
+                  }}</strong><strong>Total</strong>
+                <span>Row 1</span><span>1,250.00</span><span>1,250.00</span>
+                <span>Row 2</span><span>2,400.00</span><span>2,400.00</span>
+              </div>
             </div>
-            <div class="chat-box">
-              @for (m of chatHistory(); track $index) {
-                <div class="chat-msg" [class.msg-user]="m.sender === 'user'" [class.msg-ai]="m.sender === 'ai'">
-                  <div>{{ m.text }}</div>
-                  @if (m.engine) { <small class="engine-tag">{{ m.engine }}</small> }
-                </div>
+            } @else if (tb.ObjectType === 'Subreport') {
+            <div
+              style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;padding:4px 8px;box-sizing:border-box;background:#f0fdfa;border-left:3px solid #0f766e;pointer-events:none;">
+              <div style="font-size:9.5px;font-weight:700;color:#0f766e;">⊞ Subreport: {{ tb.Value }}</div>
+              @if (tb.SubreportLinkField) { <div style="font-size:8px;color:#475569;">Linked on: {{ '{' }}{{
+                tb.SubreportLinkField }}{{ '}' }}</div> }
+            </div>
+            } @else {
+            <span class="cr-text">
+              @if (tb.ObjectType === 'Formula' && !showSampleData()) {
+              <span class="fn-badge">ƒ</span>
               }
-              @if (chatLoading) { <div class="chat-msg msg-ai">Applying layout edits...</div> }
-            </div>
-            @if (canUndoAi()) {
-              <button class="btn btn-sm btn-outline full-width" (click)="undoLastAi()">Undo Last AI Edit</button>
+              {{ friendlyValue(tb) }}
+            </span>
             }
-            <div class="chat-input-row">
-              <input [(ngModel)]="chatInput" placeholder="Describe layout change..." (keyup.enter)="sendAiPrompt()" />
-              <button class="btn btn-primary btn-sm" (click)="sendAiPrompt()">Send</button>
-            </div>
+            }
+            }
+            @if (selectedTextbox()?.Name === tb.Name) {
+            <span class="resize-handle" (mousedown)="startResize(tb, $event)" title="Drag to resize"></span>
+            <span class="resize-handle-e" (mousedown)="startResize(tb, $event)" title="Drag right edge to widen"></span>
+            }
           </div>
-        }
-      </aside>
-    </div>
-  }
+          }
+          }
 
-  <!-- TAB 3: VERSION HISTORY, DIFF & 1-CLICK ROLLBACK -->
-  @if (activeTab() === 'history' && historyReport(); as hr) {
-    <main class="container">
-      <div class="section-head">
-        <div>
-          <h2>Version History &amp; Rollback — {{ hr.ReportName }}</h2>
-          <p class="muted">Only 1 active file sits in <code>ServerReports/</code>; all snapshots are GZip-compressed in SQL Server.</p>
-        </div>
-        <button class="btn btn-outline" (click)="activeTab.set('hub')">Back to Hub</button>
-      </div>
-
-      <div class="card">
-        <h3>Compare Two Versions (Diff)</h3>
-        <div class="diff-bar">
-          <select [(ngModel)]="diffV1">
-            @for (v of versions(); track v.VersionNo) { <option [ngValue]="v.VersionNo">v{{ v.VersionNo }}</option> }
-          </select>
-          <span class="muted" style="margin:0">vs</span>
-          <select [(ngModel)]="diffV2">
-            @for (v of versions(); track v.VersionNo) { <option [ngValue]="v.VersionNo">v{{ v.VersionNo }}</option> }
-          </select>
-          <button class="btn btn-sm btn-primary" (click)="compareVersions()">Compare</button>
-        </div>
-        @if (diffLines().length > 0) {
-          <ul class="diff-list">
-            @for (line of diffLines(); track $index) { <li>{{ line }}</li> }
-          </ul>
-        }
-      </div>
-
-      <div class="card table-card">
-        <div style="padding: 16px 20px 0;"><h3 style="margin:0;">Saved Versions</h3></div>
-        <table class="table" style="margin-top: 12px;">
-          <thead>
-            <tr><th>Version</th><th>Change Note</th><th>Modified By</th><th>Date</th><th>Storage (GZip / Raw)</th><th>Actions</th></tr>
-          </thead>
-          <tbody>
-            @for (v of versions(); track v.VersionNo) {
+          @if (sec.Kind === 'Detail' && d.Columns.length > 0) {
+          <table class="canvas-table">
+            <thead>
               <tr>
-                <td><span class="ver-pill">v{{ v.VersionNo }}</span></td>
-                <td>{{ v.ChangeNote }}</td>
-                <td>{{ v.CreatedBy }}</td>
-                <td>{{ v.CreatedOn }}</td>
-                <td><code>{{ (v.CompressedBytes / 1024).toFixed(1) }} KB / {{ (v.OriginalBytes / 1024).toFixed(1) }} KB</code></td>
-                <td class="actions-cell">
-                  <button class="btn btn-sm btn-outline" (click)="previewVersion(v)">Preview PDF</button>
-                  @if (session()!.CanEdit) { <button class="btn btn-sm btn-warn" (click)="rollbackTo(v)">Restore v{{ v.VersionNo }}</button> }
+                @for (col of d.Columns; track col.Index) {
+                @if (!col.Hidden) {
+                <th [class.selected-box]="selectedColumn()?.Index === col.Index"
+                  [style.backgroundColor]="col.HeaderBgColor || '#1E3A8A'"
+                  [style.color]="col.HeaderTextColor || '#FFFFFF'" (click)="selectColumn(col, $event)">
+                  {{ col.HeaderText }}
+                </th>
+                }
+                }
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                @for (col of d.Columns; track col.Index) {
+                @if (!col.Hidden) {
+                <td [style.textAlign]="col.TextAlign || 'Left'" [title]="col.FieldExpression"
+                  (click)="selectColumn(col, $event)">
+                  <span class="field-pill">{{ getSampleCell(col) }}</span>
                 </td>
+                }
+                }
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </tbody>
+          </table>
+          }
 
-      <div class="card table-card">
-        <div style="padding: 16px 20px 0;"><h3 style="margin:0;">Audit Trail</h3></div>
-        <table class="table" style="margin-top: 12px;">
-          <thead><tr><th>Action</th><th>Details</th><th>User</th><th>Timestamp</th></tr></thead>
-          <tbody>
-            @for (a of auditLogs(); track $index) {
-              <tr>
-                <td><span class="badge badge-rdl">{{ a.ActionType }}</span></td>
-                <td>{{ a.Details }}</td>
-                <td>{{ a.PerformedBy }}</td>
-                <td>{{ a.PerformedOn }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </main>
-  }
+          @if (guideXIn() !== null) {
+          <div class="align-guide-x" [style.left.px]="guideXIn()! * pxPerInch * zoom"></div>
+          }
+          @if (guideYIn() !== null) {
+          <div class="align-guide-y" [style.top.px]="guideYIn()! * pxPerInch * zoom"></div>
+          }
 
-  <!-- SECTION RIGHT-CLICK CONTEXT MENU (CRYSTAL STYLE) -->
-  @if (sectionMenu; as sm) {
-    <div class="ctx-menu" [style.left.px]="sm.x" [style.top.px]="sm.y">
-      <div class="ctx-header">{{ sm.sec.Name }}</div>
-      <button (click)="toggleSuppressSection(sm.sec)">{{ sm.sec.Suppressed ? 'Unsuppress Section' : 'Suppress (No Drill-Down)' }}</button>
-      <button (click)="fitSection(sm.sec)">Fit Section</button>
-      <button (click)="insertSectionBelow(sm.sec)">Insert Section Below</button>
-      <button (click)="addGroupBand()">Add Group Header &amp; Footer</button>
-      @if (sm.sec.Kind === 'GroupHeader' || sm.sec.Kind === 'GroupFooter' || sm.sec.Name.includes('(b)')) {
-        <button class="ctx-danger" (click)="deleteSection(sm.sec)">Delete Section</button>
+          @if (true) {
+          <div class="band-resizer" (mousedown)="startSectionResize(sec, $event)" title="Drag to resize section height">
+          </div>
+          }
+        </div>
+      </div>
       }
-      <button (click)="closeSectionMenu()">Cancel Menu</button>
+      }
     </div>
-  }
-
-  <!-- NO-CODE FORMULA BUILDER MODAL -->
-  @if (showFormulaModal && doc(); as d) {
-    <div class="modal-backdrop">
-      <div class="modal-card">
-        <h3>Easy Formula Builder</h3>
-        <p class="muted">Pick a function and a field—no manual syntax needed.</p>
-        <div class="form-row-2">
-          <div>
-            <label>Function</label>
-            <select [(ngModel)]="formulaFn" (ngModelChange)="updateFormulaPreview()">
-              <option value="Sum">Sum (Total)</option>
-              <option value="Count">Count (Rows)</option>
-              <option value="Avg">Average</option>
-              <option value="IIF">Condition (If > 0)</option>
-              <option value="Upper">UPPERCASE</option>
-              <option value="Date">Format Date</option>
-            </select>
-          </div>
-          <div>
-            <label>Dataset Field</label>
-            <select [(ngModel)]="formulaField" (ngModelChange)="updateFormulaPreview()">
-              @for (f of d.AvailableFields; track f) {
-                <option [value]="f">{{ f }}</option>
-              }
-            </select>
-          </div>
-        </div>
-        <label style="margin-top:12px;">Generated Expression (Editable)</label>
-        <input [(ngModel)]="formulaCustom" />
-        <div class="modal-actions">
-          <button class="btn btn-outline" (click)="showFormulaModal = false">Cancel</button>
-          <button class="btn btn-primary" (click)="applyFormulaBuilder()">Insert into Report</button>
-        </div>
-      </div>
+    <div class="canvas-status-bar">
+      @if (selectedTextbox(); as stb) {
+      <span><strong>{{ stb.ObjectType || 'Text' }}:</strong> {{ stb.Name }} &nbsp;|&nbsp; X: {{ stb.LeftIn }}" &nbsp; Y:
+        {{ stb.TopIn }}" &nbsp; W: {{ stb.WidthIn }}" &nbsp; H: {{ stb.HeightIn }}"</span>
+      } @else {
+      <span>Tip: Drag fields from Field Explorer · Double-click text to edit or lines for Format Line · Ctrl+Z
+        Undo</span>
+      }
+      <span>{{ d.Sections.length }} sections · {{ d.PageSetup.Orientation }} ({{ zoom * 100 }}%)</span>
     </div>
-  }
+  </section>
 
-  <!-- PUBLISH MODAL -->
-  @if (showPublishModal) {
-    <div class="modal-backdrop">
-      <div class="modal-card">
-        <h3>Publish Report to Central Server</h3>
-        <p class="muted">Backs up the current version in SQL Server and updates the live file immediately.</p>
-        <label>Change Note</label>
-        <input [(ngModel)]="publishNote" placeholder="e.g., Updated header font and hid Discount column" />
-        <div class="modal-actions">
-          <button class="btn btn-outline" (click)="showPublishModal = false">Cancel</button>
-          <button class="btn btn-primary" (click)="confirmPublish()">Confirm &amp; Publish</button>
-        </div>
-      </div>
+  <!-- RIGHT PANEL: PROPERTIES, FIELD EXPLORER & AI COPILOT -->
+  <aside class="panel panel-right">
+    <div class="right-tabs">
+      <button [class.active]="rightTab() === 'props'" (click)="rightTab.set('props')">Properties</button>
+      <button [class.active]="rightTab() === 'fields'" (click)="rightTab.set('fields')">Field Explorer</button>
+      <button [class.active]="rightTab() === 'ai'" (click)="rightTab.set('ai')">
+        <span class="ai-spark">✦</span> AI Copilot
+      </button>
     </div>
-  }
 
-  <!-- SECTION EXPERT MODAL -->
-  @if (showSectionExpert && doc(); as d) {
-    <div class="modal-backdrop">
-      <div class="modal-card" style="width:740px;max-width:95vw;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;">Section Expert</h3>
-          <button class="btn btn-sm btn-outline" (click)="showSectionExpert = false">✕</button>
-        </div>
-        <div style="display:grid;grid-template-columns:250px 1fr;gap:14px;min-height:320px;">
-          <div style="border:1px solid #cbd5e1;border-radius:6px;padding:8px;display:flex;flex-direction:column;">
-            <div style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap;">
-              <button class="btn btn-sm btn-outline" (click)="insertSubSection()">Insert</button>
-              <button class="btn btn-sm btn-outline" (click)="deleteSubSection()">Delete</button>
-              <button class="btn btn-sm btn-outline" (click)="mergeSubSection()">Merge</button>
-              <button class="btn btn-sm btn-outline" (click)="moveSectionOrder(-1)">↑</button>
-              <button class="btn btn-sm btn-outline" (click)="moveSectionOrder(1)">↓</button>
-            </div>
-            <div style="overflow-y:auto;flex:1;">
-              @for (s of d.Sections; track $index) {
-                <div class="el-item" [class.selected]="expertSection() === s" (click)="expertSection.set(s)">
-                  <span class="el-name">{{ s.Name }}</span>
-                </div>
-              }
-            </div>
-          </div>
-          @if (expertSection(); as es) {
-            <div style="border:1px solid #cbd5e1;border-radius:6px;padding:12px;">
-              <div style="display:flex;gap:6px;margin-bottom:10px;border-bottom:1px solid #e2e8f0;padding-bottom:6px;">
-                <button class="btn btn-sm" [class.btn-primary]="sectionExpertTab === 'common'" [class.btn-outline]="sectionExpertTab !== 'common'" (click)="sectionExpertTab = 'common'">Common</button>
-                <button class="btn btn-sm" [class.btn-primary]="sectionExpertTab === 'color'" [class.btn-outline]="sectionExpertTab !== 'color'" (click)="sectionExpertTab = 'color'">Color</button>
-              </div>
-              @if (sectionExpertTab === 'common') {
-                <div style="display:grid;gap:7px;font-size:13px;">
-                  <label class="x2-row"><input type="checkbox" [(ngModel)]="es.FreeFormPlacement" /> Free-Form Placement</label>
-                  <label class="x2-row"><input type="checkbox" [(ngModel)]="es.HideDrillDown" /> Hide (Drill-Down OK)</label>
-                  <div class="x2-row">
-                    <label><input type="checkbox" [(ngModel)]="es.Suppressed" /> Suppress (No Drill-Down)</label>
-                    <button class="x2-btn" [class.active]="hasX2Formula(es, 'Suppress')" (click)="openX2Formula(es, 'Suppress', es.Name + ' Suppress')">x-2</button>
-                  </div>
-                  <div class="x2-row">
-                    <label><input type="checkbox" [(ngModel)]="es.PrintAtBottom" /> Print at Bottom of Page</label>
-                    <button class="x2-btn" [class.active]="hasX2Formula(es, 'PrintAtBottom')" (click)="openX2Formula(es, 'PrintAtBottom', es.Name + ' Print at Bottom')">x-2</button>
-                  </div>
-                  <div class="x2-row">
-                    <label><input type="checkbox" [(ngModel)]="es.NewPageBefore" /> New Page Before</label>
-                    <button class="x2-btn" [class.active]="hasX2Formula(es, 'NewPageBefore')" (click)="openX2Formula(es, 'NewPageBefore', es.Name + ' New Page Before')">x-2</button>
-                  </div>
-                  <div class="x2-row">
-                    <label><input type="checkbox" [(ngModel)]="es.NewPageAfter" /> New Page After</label>
-                    <button class="x2-btn" [class.active]="hasX2Formula(es, 'NewPageAfter')" (click)="openX2Formula(es, 'NewPageAfter', es.Name + ' New Page After')">x-2</button>
-                  </div>
-                  <div class="x2-row">
-                    <label><input type="checkbox" [(ngModel)]="es.ResetPageNumberAfter" /> Reset Page Number After</label>
-                    <button class="x2-btn" [class.active]="hasX2Formula(es, 'ResetPageNumber')" (click)="openX2Formula(es, 'ResetPageNumber', es.Name + ' Reset Page Number')">x-2</button>
-                  </div>
-                  <div class="x2-row">
-                    <label><input type="checkbox" [(ngModel)]="es.KeepTogether" /> Keep Together</label>
-                    <button class="x2-btn" [class.active]="hasX2Formula(es, 'KeepTogether')" (click)="openX2Formula(es, 'KeepTogether', es.Name + ' Keep Together')">x-2</button>
-                  </div>
-                  <div class="x2-row">
-                    <label><input type="checkbox" [(ngModel)]="es.SuppressBlankSection" /> Suppress Blank Section</label>
-                    <button class="x2-btn" [class.active]="hasX2Formula(es, 'SuppressBlank')" (click)="openX2Formula(es, 'SuppressBlank', es.Name + ' Suppress Blank')">x-2</button>
-                  </div>
-                  <div class="x2-row">
-                    <label><input type="checkbox" [(ngModel)]="es.UnderlayFollowing" /> Underlay Following Sections</label>
-                    <button class="x2-btn" [class.active]="hasX2Formula(es, 'Underlay')" (click)="openX2Formula(es, 'Underlay', es.Name + ' Underlay')">x-2</button>
-                  </div>
-                </div>
-              } @else {
-                <div style="display:grid;gap:10px;">
-                  <label>Section Background Color</label>
-                  <div style="display:flex;gap:8px;align-items:center;">
-                    <input type="color" [ngModel]="!es.BackgroundColor || es.BackgroundColor === 'Transparent' ? '#ffffff' : es.BackgroundColor" (ngModelChange)="es.BackgroundColor = $event" style="width:60px;height:32px;" />
-                    <button class="btn btn-sm btn-outline" (click)="es.BackgroundColor = 'Transparent'">Transparent</button>
-                    <button class="x2-btn" [class.active]="hasX2Formula(es, 'BackgroundColor')" (click)="openX2Formula(es, 'BackgroundColor', es.Name + ' Color')">x-2</button>
-                  </div>
-                </div>
-              }
-            </div>
-          }
-        </div>
-        <div class="modal-actions">
-          <button class="btn btn-primary" (click)="showSectionExpert = false">OK</button>
-        </div>
-      </div>
+    @if (rightTab() === 'fields') {
+    <div class="cr-fe-sidebar">
+      <ng-container *ngTemplateOutlet="fieldExplorerTree; context: { $implicit: d }"></ng-container>
     </div>
-  }
+    }
 
-  <!-- FORMAT EDITOR MODAL -->
-  @if (showFormatEditor && selectedTextbox(); as tb) {
-    <div class="modal-backdrop">
-      <div class="modal-card" style="width:620px;max-width:95vw;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h3 style="margin:0;">Format Editor — {{ tb.Name }}</h3>
-          <button class="btn btn-sm btn-outline" (click)="showFormatEditor = false">✕</button>
-        </div>
-        <div style="display:flex;gap:6px;margin-bottom:12px;border-bottom:1px solid #e2e8f0;padding-bottom:6px;">
-          <button class="btn btn-sm" [class.btn-primary]="formatEditorTab === 'common'" [class.btn-outline]="formatEditorTab !== 'common'" (click)="formatEditorTab = 'common'">Common</button>
-          <button class="btn btn-sm" [class.btn-primary]="formatEditorTab === 'number'" [class.btn-outline]="formatEditorTab !== 'number'" (click)="formatEditorTab = 'number'">Number / Currency</button>
-          <button class="btn btn-sm" [class.btn-primary]="formatEditorTab === 'date'" [class.btn-outline]="formatEditorTab !== 'date'" (click)="formatEditorTab = 'date'">Date / Time</button>
-          <button class="btn btn-sm" [class.btn-primary]="formatEditorTab === 'font'" [class.btn-outline]="formatEditorTab !== 'font'" (click)="formatEditorTab = 'font'">Font &amp; Border</button>
-        </div>
-        @if (formatEditorTab === 'common') {
-          <div style="display:grid;gap:8px;font-size:13px;">
-            <div class="x2-row"><label><input type="checkbox" [(ngModel)]="tb.CanGrow" /> Can Grow</label><label>Max Lines: <input type="number" [(ngModel)]="tb.MaxLines" style="width:65px;" /></label></div>
-            <div class="x2-row"><label><input type="checkbox" [(ngModel)]="tb.Hidden" /> Suppress</label><button class="x2-btn" [class.active]="hasX2Formula(tb, 'Suppress')" (click)="openX2Formula(tb, 'Suppress', tb.Name + ' Suppress')">x-2</button></div>
-            <label class="x2-row"><input type="checkbox" [(ngModel)]="tb.SuppressIfDuplicated" /> Suppress If Duplicated</label>
-            <label class="x2-row"><input type="checkbox" [(ngModel)]="tb.LockPosition" /> Lock Position and Size</label>
-            <label class="x2-row"><input type="checkbox" [(ngModel)]="tb.CloseBorderOnPageBreak" /> Close Border on Page Break</label>
-          </div>
-        } @else if (formatEditorTab === 'number') {
-          <div style="display:grid;gap:8px;">
-            <label>Format Type</label>
-            <select [(ngModel)]="tb.FormatType"><option value="General">General</option><option value="Number">Number</option><option value="Currency">Currency</option></select>
-            <div class="form-row-2">
-              <div><label>Decimal Places</label><input type="number" [(ngModel)]="tb.DecimalPlaces" min="0" max="6" /></div>
-              <div><label>Currency Symbol</label><input [(ngModel)]="tb.CurrencySymbol" placeholder="₹ or $" /></div>
-            </div>
-            <label class="x2-row"><input type="checkbox" [(ngModel)]="tb.UseThousandSep" /> Use Thousand Separator (,)</label>
-            <label class="x2-row"><input type="checkbox" [(ngModel)]="tb.SuppressIfZero" /> Suppress If Zero</label>
-          </div>
-        } @else if (formatEditorTab === 'date') {
-          <div style="display:grid;gap:8px;">
-            <label>Date / Time Format</label>
-            <select [(ngModel)]="tb.DateFormat">
-              <option value="dd-MM-yyyy">dd-MM-yyyy (30-11-2026)</option>
-              <option value="MM/dd/yyyy">MM/dd/yyyy (11/30/2026)</option>
-              <option value="dd-MMM-yyyy">dd-MMM-yyyy (30-Nov-2026)</option>
-              <option value="yyyy-MM-dd">yyyy-MM-dd (2026-11-30)</option>
-              <option value="HH:mm:ss">HH:mm:ss (17:45:00)</option>
-            </select>
-          </div>
-        } @else {
-          <div style="display:grid;gap:8px;">
-            <div class="x2-row"><span>Text Color Formula</span><button class="x2-btn" [class.active]="hasX2Formula(tb, 'Color')" (click)="openX2Formula(tb, 'Color', tb.Name + ' Text Color')">x-2</button></div>
-            <div class="x2-row"><span>Background Color Formula</span><button class="x2-btn" [class.active]="hasX2Formula(tb, 'BackgroundColor')" (click)="openX2Formula(tb, 'BackgroundColor', tb.Name + ' Fill Color')">x-2</button></div>
-          </div>
+    @if (rightTab() === 'props') {
+    @if (selectedTextbox(); as tb) {
+    <div class="prop-form">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <div class="prop-title" style="margin:0;">{{ tb.ObjectType || 'Text' }}: <code>{{ tb.Name }}</code></div>
+        @if (tb.ObjectType === 'Line') {
+        <button class="btn btn-sm btn-outline" (click)="openFormatLineModal(tb)">Format Line...</button>
         }
-        <div class="modal-actions">
-          <button class="btn btn-primary" (click)="showFormatEditor = false">OK</button>
-        </div>
       </div>
-    </div>
-  }
 
-  <!-- GROUP EXPERT MODAL -->
-  @if (showGroupExpert && doc(); as d) {
-    <div class="modal-backdrop">
-      <div class="modal-card" style="width:540px;">
-        <h3>Group Expert</h3>
-        <div class="form-row-2">
-          <select [(ngModel)]="newGroupField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option> }</select>
-          <select [(ngModel)]="newGroupDir"><option value="Ascending">Ascending</option><option value="Descending">Descending</option></select>
-        </div>
-        <button class="btn btn-sm btn-outline" style="margin-top:8px;" (click)="addGroup()">+ Add Group Band</button>
-        <div style="margin-top:10px;display:grid;gap:6px;">
-          @for (g of d.Groups || []; track $index) {
-            <div style="display:flex;justify-content:space-between;align-items:center;border:1px solid #e2e8f0;padding:6px 8px;border-radius:6px;">
-              <span>Group #{{ g.GroupNumber }}: <strong>{{ g.FieldName }}</strong> ({{ g.SortDirection }})</span>
-              <button class="btn btn-sm btn-outline" (click)="removeGroup($index)">Remove</button>
+      <div class="acc-group">
+        <button class="acc-head" (click)="toggleGroup('text')"><span>Text</span><span>{{ openGroups.text ? '−' : '+'
+            }}</span></button>
+        @if (openGroups.text) {
+        <div class="acc-body">
+          <label>Content</label>
+          <input [(ngModel)]="tb.Value" />
+          <div class="form-row-2" style="margin-top:8px;">
+            <div>
+              <label>Font</label>
+              <select [(ngModel)]="tb.FontFamily">
+                <option value="Arial">Arial</option>
+                <option value="Segoe UI">Segoe UI</option>
+                <option value="Inter">Inter</option>
+                <option value="Times New Roman">Times New Roman</option>
+              </select>
             </div>
+            <div>
+              <label>Size</label>
+              <select [(ngModel)]="tb.FontSize">
+                <option value="8pt">8pt</option>
+                <option value="9pt">9pt</option>
+                <option value="10pt">10pt</option>
+                <option value="12pt">12pt</option>
+                <option value="14pt">14pt</option>
+                <option value="16pt">16pt</option>
+                <option value="18pt">18pt</option>
+                <option value="20pt">20pt</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+
+      <div class="acc-group">
+        <button class="acc-head" (click)="toggleGroup('position')"><span>Position</span><span>{{ openGroups.position ?
+            '−' : '+' }}</span></button>
+        @if (openGroups.position) {
+        <div class="acc-body">
+          <div class="form-row-2">
+            <div><label>Left (in)</label><input type="number" step="0.05" [(ngModel)]="tb.LeftIn" /></div>
+            <div><label>Top (in)</label><input type="number" step="0.05" [(ngModel)]="tb.TopIn" /></div>
+          </div>
+          <div class="form-row-2" style="margin-top:8px;">
+            <div><label>Width (in)</label><input type="number" step="0.1" [(ngModel)]="tb.WidthIn" /></div>
+            <div><label>Height (in)</label><input type="number" step="0.05" [(ngModel)]="tb.HeightIn" /></div>
+          </div>
+        </div>
+        }
+      </div>
+
+      <div class="acc-group">
+        <button class="acc-head" (click)="toggleGroup('appearance')"><span>Appearance</span><span>{{
+            openGroups.appearance ? '−' : '+' }}</span></button>
+        @if (openGroups.appearance) {
+        <div class="acc-body">
+          <div class="form-row-2">
+            <div><label>Text Color</label><input type="color" [(ngModel)]="tb.Color" /></div>
+            <div><label>Fill Color</label><input type="color"
+                [ngModel]="tb.BackgroundColor === 'Transparent' ? '#ffffff' : tb.BackgroundColor"
+                (ngModelChange)="tb.BackgroundColor = $event" /></div>
+          </div>
+          <div class="form-row-2" style="margin-top:8px;">
+            <div>
+              <label>Align</label>
+              <select [(ngModel)]="tb.TextAlign">
+                <option value="Left">Left</option>
+                <option value="Center">Center</option>
+                <option value="Right">Right</option>
+              </select>
+            </div>
+            <div>
+              <label>Border</label>
+              <select [(ngModel)]="tb.BorderStyle">
+                <option value="None">None</option>
+                <option value="Solid">Solid Box</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        }
+      </div>
+
+      <div class="acc-group">
+        <button class="acc-head" (click)="toggleGroup('visibility')"><span>Visibility</span><span>{{
+            openGroups.visibility ? '−' : '+' }}</span></button>
+        @if (openGroups.visibility) {
+        <div class="acc-body">
+          <label>Display Rule</label>
+          <select [(ngModel)]="visMode" (ngModelChange)="applyVisibilityMode(tb)">
+            <option value="show">Always Show</option>
+            <option value="hide">Always Hide (Suppress)</option>
+            <option value="cond">Hide When Condition...</option>
+          </select>
+          @if (visMode === 'cond') {
+          <div class="cond-box">
+            <select [(ngModel)]="visField">
+              @for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option> }
+            </select>
+            <div class="form-row-2" style="margin-top:6px;">
+              <select [(ngModel)]="visOp">
+                <option value="==">Equals</option>
+                <option value="!=">Not Equals</option>
+                <option value="<=">&lt;=</option>
+              </select>
+              <input [(ngModel)]="visVal" placeholder="0" />
+            </div>
+          </div>
           }
         </div>
-        <div class="modal-actions"><button class="btn btn-primary" (click)="showGroupExpert = false">OK</button></div>
+        }
+      </div>
+
+      @if (true) {
+      <div class="acc-group">
+        <button class="acc-head" (click)="toggleGroup('advanced')"><span>Advanced (Formula)</span><span>{{
+            openGroups.advanced ? '−' : '+' }}</span></button>
+        @if (openGroups.advanced) {
+        <div class="acc-body">
+          <label>Raw Expression / Formula</label>
+          <input [(ngModel)]="tb.Value" />
+        </div>
+        }
+      </div>
+      }
+    </div>
+    } @else if (selectedColumn(); as col) {
+    <div class="prop-form">
+      <div class="prop-title">Column: <strong>{{ col.HeaderText }}</strong></div>
+      <label>Header Label</label><input [(ngModel)]="col.HeaderText" />
+      <label style="margin-top:10px;">Field Expression</label><input [(ngModel)]="col.FieldExpression" />
+      <div class="form-row-2" style="margin-top:10px;">
+        <div><label>Width</label><input [(ngModel)]="col.Width" /></div>
+        <div>
+          <label>Align</label>
+          <select [(ngModel)]="col.TextAlign">
+            <option value="Left">Left</option>
+            <option value="Center">Center</option>
+            <option value="Right">Right</option>
+          </select>
+        </div>
+      </div>
+      <label class="checkbox-row"><input type="checkbox" [(ngModel)]="col.Hidden" /> Hide Column</label>
+    </div>
+    } @else if (selectedSection(); as sec) {
+    <div class="prop-form">
+      <div class="prop-title">Section: <strong>{{ sec.Name }}</strong></div>
+      @if (true) {
+      <label>Section Height (in)</label>
+      <input type="number" step="0.05" min="0.2" [(ngModel)]="sec.HeightIn" />
+      <label class="checkbox-row"><input type="checkbox" [(ngModel)]="sec.Suppressed" /> Suppress (Hide Section)</label>
+      } @else {
+      <p class="muted">Click any text, field, or table column on the page to edit it, or switch to Pro Mode for section
+        controls.</p>
+      }
+    </div>
+    }
+    }
+
+    @if (rightTab() === 'ai') {
+    <div class="ai-panel">
+      <div class="ai-prompts">
+        <button class="chip-btn" (click)="sendAiPrompt('Change title to GST TAX INVOICE and make it 20pt bold red')">GST
+          Title + Red 20pt</button>
+        <button class="chip-btn" (click)="sendAiPrompt('Hide Discount column')">Hide Discount</button>
+        <button class="chip-btn" (click)="sendAiPrompt('Rename Qty to Quantity')">Qty -> Quantity</button>
+        <button class="chip-btn" (click)="sendAiPrompt('Switch to Landscape')">Landscape</button>
+      </div>
+      <div class="chat-box">
+        @for (m of chatHistory(); track $index) {
+        <div class="chat-msg" [class.msg-user]="m.sender === 'user'" [class.msg-ai]="m.sender === 'ai'">
+          <div>{{ m.text }}</div>
+          @if (m.engine) { <small class="engine-tag">{{ m.engine }}</small> }
+        </div>
+        }
+        @if (chatLoading) { <div class="chat-msg msg-ai">Applying layout edits...</div> }
+      </div>
+      @if (canUndoAi()) {
+      <button class="btn btn-sm btn-outline full-width" (click)="undoLastAi()">Undo Last AI Edit</button>
+      }
+      <div class="chat-input-row">
+        <input [(ngModel)]="chatInput" placeholder="Describe layout change..." (keyup.enter)="sendAiPrompt()" />
+        <button class="btn btn-primary btn-sm" (click)="sendAiPrompt()">Send</button>
       </div>
     </div>
-  }
+    }
+  </aside>
+</div>
+}
 
-  <!-- SORT EXPERT MODAL -->
-  @if (showSortExpert && doc(); as d) {
-    <div class="modal-backdrop">
-      <div class="modal-card" style="width:520px;">
-        <h3>Record Sort Expert</h3>
-        <div class="form-row-2">
-          <select [(ngModel)]="newSortField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option> }</select>
-          <select [(ngModel)]="newSortDir"><option value="Ascending">Ascending</option><option value="Descending">Descending</option></select>
-        </div>
-        <button class="btn btn-sm btn-outline" style="margin-top:8px;" (click)="addSort()">+ Add Sort Field</button>
-        <div style="margin-top:10px;display:grid;gap:6px;">
-          @for (s of d.Sorts || []; track $index) {
-            <div style="display:flex;justify-content:space-between;align-items:center;border:1px solid #e2e8f0;padding:6px 8px;border-radius:6px;">
-              <span>{{ s.FieldName }} ({{ s.Direction }})</span>
-              <button class="btn btn-sm btn-outline" (click)="removeSort($index)">Remove</button>
-            </div>
-          }
-        </div>
-        <div class="modal-actions"><button class="btn btn-primary" (click)="showSortExpert = false">OK</button></div>
-      </div>
+<!-- TAB 3: VERSION HISTORY, DIFF & 1-CLICK ROLLBACK -->
+@if (activeTab() === 'history' && historyReport(); as hr) {
+<main class="container">
+  <div class="section-head">
+    <div>
+      <h2>Version History &amp; Rollback — {{ hr.ReportName }}</h2>
+      <p class="muted">Only 1 active file sits in <code>ServerReports/</code>; all snapshots are GZip-compressed in SQL
+        Server.</p>
     </div>
-  }
+    <button class="btn btn-outline" (click)="activeTab.set('hub')">Back to Hub</button>
+  </div>
 
-  <!-- SELECT EXPERT MODAL -->
-  @if (showSelectExpert && doc(); as d) {
-    <div class="modal-backdrop">
-      <div class="modal-card" style="width:540px;">
-        <h3>Select Expert (Record Selection Formula)</h3>
-        <div class="form-row-2">
-          <select [(ngModel)]="selectField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option> }</select>
-          <select [(ngModel)]="selectOp"><option value="=">is equal to (=)</option><option value="<>">not equal (&lt;&gt;)</option><option value=">">greater than (&gt;)</option><option value="<">less than (&lt;)</option></select>
-        </div>
-        <div style="display:flex;gap:8px;margin-top:8px;">
-          <input [(ngModel)]="selectVal" placeholder="Value..." style="flex:1;" />
-          <button class="btn btn-sm btn-outline" (click)="appendSelectCondition()">Add Condition</button>
-        </div>
-        <label style="margin-top:10px;">Record Selection Formula</label>
-        <textarea [(ngModel)]="d.SelectionFormula" rows="3" style="width:100%;font-family:monospace;"></textarea>
-        <div class="modal-actions"><button class="btn btn-primary" (click)="showSelectExpert = false">OK</button></div>
-      </div>
+  <div class="card">
+    <h3>Compare Two Versions (Diff)</h3>
+    <div class="diff-bar">
+      <select [(ngModel)]="diffV1">
+        @for (v of versions(); track v.VersionNo) { <option [ngValue]="v.VersionNo">v{{ v.VersionNo }}</option> }
+      </select>
+      <span class="muted" style="margin:0">vs</span>
+      <select [(ngModel)]="diffV2">
+        @for (v of versions(); track v.VersionNo) { <option [ngValue]="v.VersionNo">v{{ v.VersionNo }}</option> }
+      </select>
+      <button class="btn btn-sm btn-primary" (click)="compareVersions()">Compare</button>
     </div>
-  }
+    @if (diffLines().length > 0) {
+    <ul class="diff-list">
+      @for (line of diffLines(); track $index) { <li>{{ line }}</li> }
+    </ul>
+    }
+  </div>
 
-  <!-- PAGE SETUP MODAL -->
-  @if (showPageSetupModal && doc(); as d) {
-    <div class="modal-backdrop">
-      <div class="modal-card" style="width:460px;">
-        <h3>Page Setup</h3>
-        <label>Orientation</label>
-        <select [ngModel]="d.PageSetup.Orientation" (ngModelChange)="setOrientation($event)">
-          <option value="Portrait">Portrait</option><option value="Landscape">Landscape</option>
+  <div class="card table-card">
+    <div style="padding: 16px 20px 0;">
+      <h3 style="margin:0;">Saved Versions</h3>
+    </div>
+    <table class="table" style="margin-top: 12px;">
+      <thead>
+        <tr>
+          <th>Version</th>
+          <th>Change Note</th>
+          <th>Modified By</th>
+          <th>Date</th>
+          <th>Storage (GZip / Raw)</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (v of versions(); track v.VersionNo) {
+        <tr>
+          <td><span class="ver-pill">v{{ v.VersionNo }}</span></td>
+          <td>{{ v.ChangeNote }}</td>
+          <td>{{ v.CreatedBy }}</td>
+          <td>{{ v.CreatedOn }}</td>
+          <td><code>{{ (v.CompressedBytes / 1024).toFixed(1) }} KB / {{ (v.OriginalBytes / 1024).toFixed(1) }} KB</code>
+          </td>
+          <td class="actions-cell">
+            <button class="btn btn-sm btn-outline" (click)="previewVersion(v)">Preview PDF</button>
+            @if (session()!.CanEdit) { <button class="btn btn-sm btn-warn" (click)="rollbackTo(v)">Restore v{{
+              v.VersionNo }}</button> }
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card table-card">
+    <div style="padding: 16px 20px 0;">
+      <h3 style="margin:0;">Audit Trail</h3>
+    </div>
+    <table class="table" style="margin-top: 12px;">
+      <thead>
+        <tr>
+          <th>Action</th>
+          <th>Details</th>
+          <th>User</th>
+          <th>Timestamp</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (a of auditLogs(); track $index) {
+        <tr>
+          <td><span class="badge badge-rdl">{{ a.ActionType }}</span></td>
+          <td>{{ a.Details }}</td>
+          <td>{{ a.PerformedBy }}</td>
+          <td>{{ a.PerformedOn }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</main>
+}
+
+<!-- SECTION RIGHT-CLICK CONTEXT MENU (CRYSTAL STYLE) -->
+@if (sectionMenu; as sm) {
+<div class="ctx-menu" [style.left.px]="sm.x" [style.top.px]="sm.y">
+  <div class="ctx-header">{{ sm.sec.Name }}</div>
+  <button (click)="toggleSuppressSection(sm.sec)">{{ sm.sec.Suppressed ? 'Unsuppress Section' : 'Suppress (No
+    Drill-Down)' }}</button>
+  <button (click)="fitSection(sm.sec)">Fit Section</button>
+  <button (click)="insertSectionBelow(sm.sec)">Insert Section Below</button>
+  <button (click)="addGroupBand()">Add Group Header &amp; Footer</button>
+  @if (sm.sec.Kind === 'GroupHeader' || sm.sec.Kind === 'GroupFooter' || sm.sec.Name.includes('(b)')) {
+  <button class="ctx-danger" (click)="deleteSection(sm.sec)">Delete Section</button>
+  }
+  <button (click)="closeSectionMenu()">Cancel Menu</button>
+</div>
+}
+
+<!-- NO-CODE FORMULA BUILDER MODAL -->
+@if (showFormulaModal && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card">
+    <h3>Easy Formula Builder</h3>
+    <p class="muted">Pick a function and a field—no manual syntax needed.</p>
+    <div class="form-row-2">
+      <div>
+        <label>Function</label>
+        <select [(ngModel)]="formulaFn" (ngModelChange)="updateFormulaPreview()">
+          <option value="Sum">Sum (Total)</option>
+          <option value="Count">Count (Rows)</option>
+          <option value="Avg">Average</option>
+          <option value="IIF">Condition (If > 0)</option>
+          <option value="Upper">UPPERCASE</option>
+          <option value="Date">Format Date</option>
         </select>
-        <div class="form-row-2" style="margin-top:10px;">
-          <div><label>Top Margin (in)</label><input type="number" step="0.05" [(ngModel)]="marginTopIn" /></div>
-          <div><label>Bottom Margin (in)</label><input type="number" step="0.05" [(ngModel)]="marginBottomIn" /></div>
-          <div><label>Left Margin (in)</label><input type="number" step="0.05" [(ngModel)]="marginLeftIn" /></div>
-          <div><label>Right Margin (in)</label><input type="number" step="0.05" [(ngModel)]="marginRightIn" /></div>
-        </div>
-        <div class="modal-actions">
-          <button class="btn btn-outline" (click)="showPageSetupModal = false">Cancel</button>
-          <button class="btn btn-primary" (click)="applyPageSetupModal()">Apply</button>
-        </div>
+      </div>
+      <div>
+        <label>Dataset Field</label>
+        <select [(ngModel)]="formulaField" (ngModelChange)="updateFormulaPreview()">
+          @for (f of d.AvailableFields; track f) {
+          <option [value]="f">{{ f }}</option>
+          }
+        </select>
       </div>
     </div>
-  }
-
-  <!-- PARAMETER MODAL -->
-  @if (showParamModal) {
-    <div class="modal-backdrop">
-      <div class="modal-card" style="width:420px;">
-        <h3>Create Parameter Field</h3>
-        <label>Name</label><input [(ngModel)]="newParamName" placeholder="e.g., FromDate" />
-        <label>Type</label>
-        <select [(ngModel)]="newParamType"><option value="String">String</option><option value="Number">Number</option><option value="Date">Date</option><option value="Boolean">Boolean</option></select>
-        <label>Prompt Text</label><input [(ngModel)]="newParamPrompt" placeholder="Enter From Date:" />
-        <label>Default Value</label><input [(ngModel)]="newParamDefault" />
-        <div class="modal-actions">
-          <button class="btn btn-outline" (click)="showParamModal = false">Cancel</button>
-          <button class="btn btn-primary" (click)="saveParameter()">Create</button>
-        </div>
-      </div>
+    <label style="margin-top:12px;">Generated Expression (Editable)</label>
+    <input [(ngModel)]="formulaCustom" />
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showFormulaModal = false">Cancel</button>
+      <button class="btn btn-primary" (click)="applyFormulaBuilder()">Insert into Report</button>
     </div>
-  }
+  </div>
+</div>
+}
 
-  <!-- RUNNING TOTAL MODAL -->
-  @if (showRunningTotalModal && doc(); as d) {
-    <div class="modal-backdrop">
-      <div class="modal-card" style="width:440px;">
-        <h3>Create Running Total Field</h3>
-        <label>Running Total Name</label><input [(ngModel)]="newRtName" />
-        <label>Field to Summarize</label>
-        <select [(ngModel)]="newRtField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option> }</select>
-        <div class="form-row-2" style="margin-top:8px;">
-          <div><label>Type of Summary</label><select [(ngModel)]="newRtSummary"><option value="Sum">Sum</option><option value="Count">Count</option><option value="Average">Average</option><option value="Max">Max</option><option value="Min">Min</option></select></div>
-          <div><label>Reset</label><select [(ngModel)]="newRtReset"><option value="Never">Never</option><option value="Group">On Change of Group</option><option value="Record">For Each Record</option></select></div>
-        </div>
-        <div class="modal-actions">
-          <button class="btn btn-outline" (click)="showRunningTotalModal = false">Cancel</button>
-          <button class="btn btn-primary" (click)="saveRunningTotal()">Create</button>
-        </div>
-      </div>
+<!-- PUBLISH MODAL -->
+@if (showPublishModal) {
+<div class="modal-backdrop">
+  <div class="modal-card">
+    <h3>Publish Report to Central Server</h3>
+    <p class="muted">Backs up the current version in SQL Server and updates the live file immediately.</p>
+    <label>Change Note</label>
+    <input [(ngModel)]="publishNote" placeholder="e.g., Updated header font and hid Discount column" />
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showPublishModal = false">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmPublish()">Confirm &amp; Publish</button>
     </div>
-  }
+  </div>
+</div>
+}
 
-  <!-- X-2 FORMULA WORKSHOP MODAL -->
-  @if (showX2Modal) {
-    <div class="modal-backdrop">
-      <div class="modal-card" style="width:520px;">
-        <h3>Formula Workshop — {{ x2Title }}</h3>
-        <p class="muted">Crystal Syntax (e.g., <code>{{ '{' }}Amount{{ '}' }} &gt; 1000</code> or <code>if CurrentFieldValue = 0 then crRed else crBlack</code>)</p>
-        <textarea [(ngModel)]="x2FormulaText" rows="5" style="width:100%;font-family:monospace;"></textarea>
-        <div class="modal-actions">
-          <button class="btn btn-outline" (click)="showX2Modal = false">Cancel</button>
-          <button class="btn btn-primary" (click)="saveX2Formula()">Save Formula</button>
-        </div>
-      </div>
+<!-- SECTION EXPERT MODAL -->
+@if (showSectionExpert && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:740px;max-width:95vw;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3 style="margin:0;">Section Expert</h3>
+      <button class="btn btn-sm btn-outline" (click)="showSectionExpert = false">✕</button>
     </div>
-  }
-
-  <!-- SMART LAYOUT WIZARD MODAL (3-COLUMN: LEFT SECTIONS | CENTER DESIGN | RIGHT FIELDS) -->
-  @if (showLayoutWizard && doc(); as d) {
-    <div class="modal-backdrop">
-      <div class="modal-card wiz-modal">
-        <div class="wiz-head">
-          <div>
-            <h3 style="margin:0;">✦ Smart Report Layout Wizard <span class="badge" [class.badge-rdl]="d.ReportFormat !== 'RPT'" [class.badge-rpt]="d.ReportFormat === 'RPT'">.{{ d.ReportFormat || 'RDL' }}</span></h3>
-            <p class="muted" style="margin:2px 0 0;">Pick a section on the left, drag fields from the right into the center, or import a designed section from any existing report.</p>
+    <div style="display:grid;grid-template-columns:250px 1fr;gap:14px;min-height:320px;">
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:8px;display:flex;flex-direction:column;">
+        <div style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-outline" (click)="insertSubSection()">Insert</button>
+          <button class="btn btn-sm btn-outline" (click)="deleteSubSection()">Delete</button>
+          <button class="btn btn-sm btn-outline" (click)="mergeSubSection()">Merge</button>
+          <button class="btn btn-sm btn-outline" (click)="moveSectionOrder(-1)">↑</button>
+          <button class="btn btn-sm btn-outline" (click)="moveSectionOrder(1)">↓</button>
+        </div>
+        <div style="overflow-y:auto;flex:1;">
+          @for (s of d.Sections; track $index) {
+          <div class="el-item" [class.selected]="expertSection() === s" (click)="expertSection.set(s)">
+            <span class="el-name">{{ s.Name }}</span>
           </div>
-          <button class="btn btn-sm btn-outline" (click)="showLayoutWizard = false">✕</button>
+          }
         </div>
+      </div>
+      @if (expertSection(); as es) {
+      <div style="border:1px solid #cbd5e1;border-radius:6px;padding:12px;">
+        <div style="display:flex;gap:6px;margin-bottom:10px;border-bottom:1px solid #e2e8f0;padding-bottom:6px;">
+          <button class="btn btn-sm" [class.btn-primary]="sectionExpertTab === 'common'"
+            [class.btn-outline]="sectionExpertTab !== 'common'" (click)="sectionExpertTab = 'common'">Common</button>
+          <button class="btn btn-sm" [class.btn-primary]="sectionExpertTab === 'color'"
+            [class.btn-outline]="sectionExpertTab !== 'color'" (click)="sectionExpertTab = 'color'">Color</button>
+        </div>
+        @if (sectionExpertTab === 'common') {
+        <div style="display:grid;gap:7px;font-size:13px;">
+          <label class="x2-row"><input type="checkbox" [(ngModel)]="es.FreeFormPlacement" /> Free-Form Placement</label>
+          <label class="x2-row"><input type="checkbox" [(ngModel)]="es.HideDrillDown" /> Hide (Drill-Down OK)</label>
+          <div class="x2-row">
+            <label><input type="checkbox" [(ngModel)]="es.Suppressed" /> Suppress (No Drill-Down)</label>
+            <button class="x2-btn" [class.active]="hasX2Formula(es, 'Suppress')"
+              (click)="openX2Formula(es, 'Suppress', es.Name + ' Suppress')">x-2</button>
+          </div>
+          <div class="x2-row">
+            <label><input type="checkbox" [(ngModel)]="es.PrintAtBottom" /> Print at Bottom of Page</label>
+            <button class="x2-btn" [class.active]="hasX2Formula(es, 'PrintAtBottom')"
+              (click)="openX2Formula(es, 'PrintAtBottom', es.Name + ' Print at Bottom')">x-2</button>
+          </div>
+          <div class="x2-row">
+            <label><input type="checkbox" [(ngModel)]="es.NewPageBefore" /> New Page Before</label>
+            <button class="x2-btn" [class.active]="hasX2Formula(es, 'NewPageBefore')"
+              (click)="openX2Formula(es, 'NewPageBefore', es.Name + ' New Page Before')">x-2</button>
+          </div>
+          <div class="x2-row">
+            <label><input type="checkbox" [(ngModel)]="es.NewPageAfter" /> New Page After</label>
+            <button class="x2-btn" [class.active]="hasX2Formula(es, 'NewPageAfter')"
+              (click)="openX2Formula(es, 'NewPageAfter', es.Name + ' New Page After')">x-2</button>
+          </div>
+          <div class="x2-row">
+            <label><input type="checkbox" [(ngModel)]="es.ResetPageNumberAfter" /> Reset Page Number After</label>
+            <button class="x2-btn" [class.active]="hasX2Formula(es, 'ResetPageNumber')"
+              (click)="openX2Formula(es, 'ResetPageNumber', es.Name + ' Reset Page Number')">x-2</button>
+          </div>
+          <div class="x2-row">
+            <label><input type="checkbox" [(ngModel)]="es.KeepTogether" /> Keep Together</label>
+            <button class="x2-btn" [class.active]="hasX2Formula(es, 'KeepTogether')"
+              (click)="openX2Formula(es, 'KeepTogether', es.Name + ' Keep Together')">x-2</button>
+          </div>
+          <div class="x2-row">
+            <label><input type="checkbox" [(ngModel)]="es.SuppressBlankSection" /> Suppress Blank Section</label>
+            <button class="x2-btn" [class.active]="hasX2Formula(es, 'SuppressBlank')"
+              (click)="openX2Formula(es, 'SuppressBlank', es.Name + ' Suppress Blank')">x-2</button>
+          </div>
+          <div class="x2-row">
+            <label><input type="checkbox" [(ngModel)]="es.UnderlayFollowing" /> Underlay Following Sections</label>
+            <button class="x2-btn" [class.active]="hasX2Formula(es, 'Underlay')"
+              (click)="openX2Formula(es, 'Underlay', es.Name + ' Underlay')">x-2</button>
+          </div>
+        </div>
+        } @else {
+        <div style="display:grid;gap:10px;">
+          <label>Section Background Color</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="color"
+              [ngModel]="!es.BackgroundColor || es.BackgroundColor === 'Transparent' ? '#ffffff' : es.BackgroundColor"
+              (ngModelChange)="es.BackgroundColor = $event" style="width:60px;height:32px;" />
+            <button class="btn btn-sm btn-outline" (click)="es.BackgroundColor = 'Transparent'">Transparent</button>
+            <button class="x2-btn" [class.active]="hasX2Formula(es, 'BackgroundColor')"
+              (click)="openX2Formula(es, 'BackgroundColor', es.Name + ' Color')">x-2</button>
+          </div>
+        </div>
+        }
+      </div>
+      }
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" (click)="showSectionExpert = false">OK</button>
+    </div>
+  </div>
+</div>
+}
 
-        <div class="wiz-toolbar">
-          <span class="rib-label">Presets:</span>
-          <button class="btn btn-sm btn-outline" (click)="applyWizardPreset('invoice')">Invoice</button>
-          <button class="btn btn-sm btn-outline" (click)="applyWizardPreset('ledger')">Ledger</button>
-          <button class="btn btn-sm btn-outline" (click)="applyWizardPreset('register')">Register</button>
-          <select class="wiz-gap-select" style="max-width:220px;" [(ngModel)]="wizardImportReportCode" (ngModelChange)="wizardActiveZone = 'import'; loadWizardImportReport()">
-            <option value="">+ From Existing Report...</option>
-            @for (r of wizardAvailableImportReports(); track r.ReportCode) {
-              <option [value]="r.ReportCode">[{{ r.ReportFormat }}] {{ r.ReportName }}</option>
+<!-- FORMAT EDITOR MODAL -->
+@if (showFormatEditor && selectedTextbox(); as tb) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:620px;max-width:95vw;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3 style="margin:0;">Format Editor — {{ tb.Name }}</h3>
+      <button class="btn btn-sm btn-outline" (click)="showFormatEditor = false">✕</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:12px;border-bottom:1px solid #e2e8f0;padding-bottom:6px;">
+      <button class="btn btn-sm" [class.btn-primary]="formatEditorTab === 'common'"
+        [class.btn-outline]="formatEditorTab !== 'common'" (click)="formatEditorTab = 'common'">Common</button>
+      <button class="btn btn-sm" [class.btn-primary]="formatEditorTab === 'number'"
+        [class.btn-outline]="formatEditorTab !== 'number'" (click)="formatEditorTab = 'number'">Number /
+        Currency</button>
+      <button class="btn btn-sm" [class.btn-primary]="formatEditorTab === 'date'"
+        [class.btn-outline]="formatEditorTab !== 'date'" (click)="formatEditorTab = 'date'">Date / Time</button>
+      <button class="btn btn-sm" [class.btn-primary]="formatEditorTab === 'font'"
+        [class.btn-outline]="formatEditorTab !== 'font'" (click)="formatEditorTab = 'font'">Font &amp; Border</button>
+    </div>
+    @if (formatEditorTab === 'common') {
+    <div style="display:grid;gap:8px;font-size:13px;">
+      <div class="x2-row"><label><input type="checkbox" [(ngModel)]="tb.CanGrow" /> Can Grow</label><label>Max Lines:
+          <input type="number" [(ngModel)]="tb.MaxLines" style="width:65px;" /></label></div>
+      <div class="x2-row"><label><input type="checkbox" [(ngModel)]="tb.Hidden" /> Suppress</label><button
+          class="x2-btn" [class.active]="hasX2Formula(tb, 'Suppress')"
+          (click)="openX2Formula(tb, 'Suppress', tb.Name + ' Suppress')">x-2</button></div>
+      <label class="x2-row"><input type="checkbox" [(ngModel)]="tb.SuppressIfDuplicated" /> Suppress If
+        Duplicated</label>
+      <label class="x2-row"><input type="checkbox" [(ngModel)]="tb.LockPosition" /> Lock Position and Size</label>
+      <label class="x2-row"><input type="checkbox" [(ngModel)]="tb.CloseBorderOnPageBreak" /> Close Border on Page
+        Break</label>
+    </div>
+    } @else if (formatEditorTab === 'number') {
+    <div style="display:grid;gap:8px;">
+      <label>Format Type</label>
+      <select [(ngModel)]="tb.FormatType">
+        <option value="General">General</option>
+        <option value="Number">Number</option>
+        <option value="Currency">Currency</option>
+      </select>
+      <div class="form-row-2">
+        <div><label>Decimal Places</label><input type="number" [(ngModel)]="tb.DecimalPlaces" min="0" max="6" /></div>
+        <div><label>Currency Symbol</label><input [(ngModel)]="tb.CurrencySymbol" placeholder="₹ or $" /></div>
+      </div>
+      <label class="x2-row"><input type="checkbox" [(ngModel)]="tb.UseThousandSep" /> Use Thousand Separator (,)</label>
+      <label class="x2-row"><input type="checkbox" [(ngModel)]="tb.SuppressIfZero" /> Suppress If Zero</label>
+    </div>
+    } @else if (formatEditorTab === 'date') {
+    <div style="display:grid;gap:8px;">
+      <label>Date / Time Format</label>
+      <select [(ngModel)]="tb.DateFormat">
+        <option value="dd-MM-yyyy">dd-MM-yyyy (30-11-2026)</option>
+        <option value="MM/dd/yyyy">MM/dd/yyyy (11/30/2026)</option>
+        <option value="dd-MMM-yyyy">dd-MMM-yyyy (30-Nov-2026)</option>
+        <option value="yyyy-MM-dd">yyyy-MM-dd (2026-11-30)</option>
+        <option value="HH:mm:ss">HH:mm:ss (17:45:00)</option>
+      </select>
+    </div>
+    } @else {
+    <div style="display:grid;gap:8px;">
+      <div class="x2-row"><span>Text Color Formula</span><button class="x2-btn"
+          [class.active]="hasX2Formula(tb, 'Color')"
+          (click)="openX2Formula(tb, 'Color', tb.Name + ' Text Color')">x-2</button></div>
+      <div class="x2-row"><span>Background Color Formula</span><button class="x2-btn"
+          [class.active]="hasX2Formula(tb, 'BackgroundColor')"
+          (click)="openX2Formula(tb, 'BackgroundColor', tb.Name + ' Fill Color')">x-2</button></div>
+    </div>
+    }
+    <div class="modal-actions">
+      <button class="btn btn-primary" (click)="showFormatEditor = false">OK</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- GROUP EXPERT MODAL -->
+@if (showGroupExpert && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:540px;">
+    <h3>Group Expert</h3>
+    <div class="form-row-2">
+      <select [(ngModel)]="newGroupField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option>
+        }</select>
+      <select [(ngModel)]="newGroupDir">
+        <option value="Ascending">Ascending</option>
+        <option value="Descending">Descending</option>
+      </select>
+    </div>
+    <button class="btn btn-sm btn-outline" style="margin-top:8px;" (click)="addGroup()">+ Add Group Band</button>
+    <div style="margin-top:10px;display:grid;gap:6px;">
+      @for (g of d.Groups || []; track $index) {
+      <div
+        style="display:flex;justify-content:space-between;align-items:center;border:1px solid #e2e8f0;padding:6px 8px;border-radius:6px;">
+        <span>Group #{{ g.GroupNumber }}: <strong>{{ g.FieldName }}</strong> ({{ g.SortDirection }})</span>
+        <button class="btn btn-sm btn-outline" (click)="removeGroup($index)">Remove</button>
+      </div>
+      }
+    </div>
+    <div class="modal-actions"><button class="btn btn-primary" (click)="showGroupExpert = false">OK</button></div>
+  </div>
+</div>
+}
+
+<!-- SORT EXPERT MODAL -->
+@if (showSortExpert && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:520px;">
+    <h3>Record Sort Expert</h3>
+    <div class="form-row-2">
+      <select [(ngModel)]="newSortField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option>
+        }</select>
+      <select [(ngModel)]="newSortDir">
+        <option value="Ascending">Ascending</option>
+        <option value="Descending">Descending</option>
+      </select>
+    </div>
+    <button class="btn btn-sm btn-outline" style="margin-top:8px;" (click)="addSort()">+ Add Sort Field</button>
+    <div style="margin-top:10px;display:grid;gap:6px;">
+      @for (s of d.Sorts || []; track $index) {
+      <div
+        style="display:flex;justify-content:space-between;align-items:center;border:1px solid #e2e8f0;padding:6px 8px;border-radius:6px;">
+        <span>{{ s.FieldName }} ({{ s.Direction }})</span>
+        <button class="btn btn-sm btn-outline" (click)="removeSort($index)">Remove</button>
+      </div>
+      }
+    </div>
+    <div class="modal-actions"><button class="btn btn-primary" (click)="showSortExpert = false">OK</button></div>
+  </div>
+</div>
+}
+
+<!-- SELECT EXPERT / EDIT SELECTION FORMULA MODAL (RECORD & GROUP) -->
+@if (showSelectExpert && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:560px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3 style="margin:0;">Edit Selection Formula</h3>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm" [class.btn-primary]="selectMode === 'record'"
+          [class.btn-outline]="selectMode !== 'record'" (click)="selectMode = 'record'">Record...</button>
+        <button class="btn btn-sm" [class.btn-primary]="selectMode === 'group'"
+          [class.btn-outline]="selectMode !== 'group'" (click)="selectMode = 'group'">Group...</button>
+      </div>
+    </div>
+    <div class="form-row-2">
+      <select [(ngModel)]="selectField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option>
+        }</select>
+      <select [(ngModel)]="selectOp">
+        <option value="=">is equal to (=)</option>
+        <option value="<>">not equal (&lt;&gt;)</option>
+        <option value=">">greater than (&gt;)</option>
+        <option value="<">less than (&lt;)</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <input [(ngModel)]="selectVal" placeholder="Value..." style="flex:1;" />
+      <button class="btn btn-sm btn-outline" (click)="appendSelectCondition()">Add Condition</button>
+    </div>
+    @if (selectMode === 'record') {
+    <label style="margin-top:10px;">Record Selection Formula</label>
+    <textarea [(ngModel)]="d.SelectionFormula" rows="4" style="width:100%;font-family:monospace;"></textarea>
+    } @else {
+    <label style="margin-top:10px;">Group Selection Formula</label>
+    <textarea [(ngModel)]="d.GroupSelectionFormula" rows="4" style="width:100%;font-family:monospace;"></textarea>
+    }
+    <div class="modal-actions"><button class="btn btn-primary" (click)="showSelectExpert = false">OK</button></div>
+  </div>
+</div>
+}
+
+<!-- PAGE SETUP MODAL -->
+@if (showPageSetupModal && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:460px;">
+    <h3>Page Setup</h3>
+    <label>Orientation</label>
+    <select [ngModel]="d.PageSetup.Orientation" (ngModelChange)="setOrientation($event)">
+      <option value="Portrait">Portrait</option>
+      <option value="Landscape">Landscape</option>
+    </select>
+    <div class="form-row-2" style="margin-top:10px;">
+      <div><label>Top Margin (in)</label><input type="number" step="0.05" [(ngModel)]="marginTopIn" /></div>
+      <div><label>Bottom Margin (in)</label><input type="number" step="0.05" [(ngModel)]="marginBottomIn" /></div>
+      <div><label>Left Margin (in)</label><input type="number" step="0.05" [(ngModel)]="marginLeftIn" /></div>
+      <div><label>Right Margin (in)</label><input type="number" step="0.05" [(ngModel)]="marginRightIn" /></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showPageSetupModal = false">Cancel</button>
+      <button class="btn btn-primary" (click)="applyPageSetupModal()">Apply</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- PARAMETER MODAL -->
+@if (showParamModal) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:420px;">
+    <h3>Create Parameter Field</h3>
+    <label>Name</label><input [(ngModel)]="newParamName" placeholder="e.g., FromDate" />
+    <label>Type</label>
+    <select [(ngModel)]="newParamType">
+      <option value="String">String</option>
+      <option value="Number">Number</option>
+      <option value="Date">Date</option>
+      <option value="Boolean">Boolean</option>
+    </select>
+    <label>Prompt Text</label><input [(ngModel)]="newParamPrompt" placeholder="Enter From Date:" />
+    <label>Default Value</label><input [(ngModel)]="newParamDefault" />
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showParamModal = false">Cancel</button>
+      <button class="btn btn-primary" (click)="saveParameter()">Create</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- FORMAT EDITOR: FORMAT LINE MODAL -->
+@if (showFormatLineModal) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:min(460px, 95vw);">
+    <div class="fe-modal-head">
+      <div class="fe-modal-title-wrap">
+        <span class="fe-title-badge">—</span>
+        <h3 style="margin:0;">Format Editor — Format Line</h3>
+      </div>
+      <button class="btn btn-sm btn-outline" (click)="showFormatLineModal = false">✕</button>
+    </div>
+
+    <div class="rt-box" style="margin-bottom:12px;">
+      <div class="rt-box-title">Border</div>
+      <div class="rt-kv">
+        <label>Style</label>
+        <select [(ngModel)]="lineEditStyle">
+          <option value="Solid">Single</option>
+          <option value="Dashed">Dashed</option>
+          <option value="Dotted">Dotted</option>
+          <option value="None">None</option>
+        </select>
+      </div>
+      <div class="rt-kv">
+        <label>Width</label>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <div class="fl-width-strip">
+            @for (w of lineWidthOptions; track w.pt) {
+            <button type="button" class="fl-width-btn" [class.active]="lineEditWidthPt === w.pt"
+              (click)="lineEditWidthPt = w.pt" [title]="w.label">
+              <span class="fl-width-bar" [style.height.px]="w.px"></span>
+            </button>
+            }
+          </div>
+          <span class="muted-sm" style="font-weight:600;color:#1e293b;">{{ getLineWidthLabel(lineEditWidthPt) }}</span>
+        </div>
+      </div>
+      <div class="rt-kv">
+        <label>Color</label>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input type="color" [(ngModel)]="lineEditColor" style="width:42px;height:28px;padding:2px;cursor:pointer;" />
+          <input [(ngModel)]="lineEditColor" style="width:100px;" />
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid;gap:8px;margin-bottom:8px;">
+      <label class="rt-radio"><input type="checkbox" [(ngModel)]="lineEditMoveToBottom" /> Move to Bottom of Section
+        when Printing</label>
+      <label class="rt-radio"><input type="checkbox" [(ngModel)]="lineEditSuppress" /> Suppress</label>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showFormatLineModal = false">Cancel</button>
+      <button class="btn btn-primary" (click)="saveFormatLine()">OK</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- VERIFY DATABASE / LOCAL .TTX MODAL -->
+@if (showVerifyDbModal && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:min(620px, 95vw);max-height:90vh;overflow-y:auto;">
+    <div class="fe-modal-head">
+      <div class="fe-modal-title-wrap">
+        <span class="fe-title-badge">DB</span>
+        <h3 style="margin:0;">Verify Database</h3>
+      </div>
+      <button class="btn btn-sm btn-outline" (click)="showVerifyDbModal = false">✕</button>
+    </div>
+
+    <p class="muted-sm" style="margin:0 0 12px;">
+      Check if your report's <strong>{{ d.UploadedTtxName || d.DataSetName || 'TTX' }}</strong> schema ({{
+      getExplorerDbFields(d).length }} fields) is up to date, or load an updated <code>.ttx</code> file from your
+      computer.
+    </p>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+      <button class="btn btn-sm btn-outline" [disabled]="verifyDbBusy" (click)="runVerifyDatabase()">↻ Verify Server
+        .TTX</button>
+      <button class="btn btn-sm btn-primary" [disabled]="verifyDbBusy" (click)="verifyTtxInput.click()">Load Local .TTX
+        File...</button>
+      <input #verifyTtxInput type="file" accept=".ttx,.txt" style="display:none"
+        (change)="onVerifyTtxFileSelected($event)" />
+    </div>
+
+    @if (verifyDbBusy) {
+    <div
+      style="padding:12px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;color:#475569;font-size:13px;">
+      Checking database schema...</div>
+    } @else if (verifyDbError) {
+    <div style="padding:10px 12px;border-radius:8px;background:#fee2e2;color:#991b1b;font-size:13px;font-weight:600;">
+      ✕ {{ verifyDbError }}
+    </div>
+    } @else if (verifyDbResult; as vr) {
+    <div style="padding:10px 12px;border-radius:8px;font-size:13px;font-weight:600;margin-bottom:12px;"
+      [style.background]="vr.IsUpToDate ? '#dcfce7' : '#fef3c7'" [style.color]="vr.IsUpToDate ? '#166534' : '#92400e'">
+      {{ vr.IsUpToDate ? '✓ ' : '⚠ ' }}{{ vr.Message }}
+    </div>
+
+    @if (!vr.IsUpToDate && vr.ParsedFields.length > 0) {
+    <div style="display:grid;gap:10px;">
+      @if (vr.AddedFields.length) {
+      <div class="rt-box">
+        <div class="rt-box-title">Added Fields ({{ vr.AddedFields.length }})</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;">
+          @for (af of vr.AddedFields; track af.Name) {
+          <span class="badge badge-rdl">+ {{ af.Name }} ({{ af.DataType }})</span>
+          }
+        </div>
+      </div>
+      }
+
+      @if (vr.ChangedFields.length) {
+      <div class="rt-box">
+        <div class="rt-box-title">Type / Length Changed ({{ vr.ChangedFields.length }})</div>
+        @for (cf of vr.ChangedFields; track cf) {
+        <div style="font-size:12px;color:#334155;">• {{ cf }}</div>
+        }
+      </div>
+      }
+
+      @if (vr.RemovedUsedFields.length) {
+      <div class="rt-box" style="border-color:#fca5a5;background:#fef2f2;">
+        <div class="rt-box-title" style="color:#991b1b;">Missing Fields Used in Report ({{ vr.RemovedUsedFields.length
+          }})</div>
+        @for (rf of vr.RemovedUsedFields; track rf) {
+        <div class="rt-kv" style="margin-top:4px;">
+          <span style="font-size:12px;font-weight:600;color:#991b1b;">{{ rf }}</span>
+          <select [(ngModel)]="verifyDbRemap[rf]">
+            <option value="__REMOVE__">[Remove from Report]</option>
+            @for (pf of vr.ParsedFields; track pf.Name) {
+            <option [value]="pf.Name">Map to → {{ pf.Name }}</option>
             }
           </select>
-          <span class="rib-sep"></span>
-          <span class="rib-label">Column Gap:</span>
-          <select class="wiz-gap-select" [(ngModel)]="smartGapIn">
-            <option [ngValue]="0.04">0.04"</option>
-            <option [ngValue]="0.08">0.08"</option>
-            <option [ngValue]="0.12">0.12"</option>
-            <option [ngValue]="0.2">0.20"</option>
-          </select>
-          <label class="x2-row" style="margin-left:auto;"><input type="checkbox" [(ngModel)]="wizardAutoFitWidth" /> Auto-Fit Page Width</label>
+        </div>
+        }
+      </div>
+      }
+    </div>
+    }
+    }
+
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showVerifyDbModal = false">Close</button>
+      @if (verifyDbResult && !verifyDbResult.IsUpToDate && verifyDbResult.ParsedFields.length > 0) {
+      <button class="btn btn-primary" (click)="applyVerifyDatabase()">Apply &amp; Update Report</button>
+      }
+    </div>
+  </div>
+</div>
+}
+
+<!-- RUNNING TOTAL MODAL (CRYSTAL REPORTS STYLE) -->
+@if (showRunningTotalModal && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card rt-modal-card">
+    <div class="fe-modal-head">
+      <div class="fe-modal-title-wrap">
+        <span class="fe-title-badge">Σ</span>
+        <h3 style="margin:0;">Create Running Total Field</h3>
+      </div>
+      <button class="btn btn-sm btn-outline" (click)="showRunningTotalModal = false" title="Close">✕</button>
+    </div>
+
+    <div class="rt-grid">
+      <!-- LEFT: AVAILABLE TABLES AND FIELDS -->
+      <div class="rt-left">
+        <div class="rt-col-title">Available Tables and Fields</div>
+        <input class="cr-fe-search" [(ngModel)]="rtFieldFilter" placeholder="Filter fields..." />
+        <div class="rt-field-list">
+          @let usedFields = getUsedReportFields(d);
+          @if (usedFields.length || d.FormulaFields?.length) {
+          <div class="rt-group-hdr">Report Fields</div>
+          @for (uf of usedFields; track uf) {
+          @if (!rtFieldFilter.trim() || uf.toLowerCase().includes(rtFieldFilter.trim().toLowerCase())) {
+          <div class="cr-fe-row" [class.selected]="rtPickedField === uf" (click)="rtPickedField = uf"
+            (dblclick)="assignRtField('summary', uf)" [title]="uf">
+            <span class="cr-fe-dot">•</span>
+            <span class="cr-fe-label">{{ uf }}</span>
+          </div>
+          }
+          }
+          @for (ff of d.FormulaFields || []; track ff.Name) {
+          @if (!rtFieldFilter.trim() || ff.Name.toLowerCase().includes(rtFieldFilter.trim().toLowerCase())) {
+          <div class="cr-fe-row" [class.selected]="rtPickedField === '@' + ff.Name"
+            (click)="rtPickedField = '@' + ff.Name" (dblclick)="assignRtField('summary', '@' + ff.Name)"
+            [title]="'@' + ff.Name">
+            <span class="cr-fe-ico-sm">ƒ</span>
+            <span class="cr-fe-label">&#64;{{ ff.Name }}</span>
+          </div>
+          }
+          }
+          }
+
+          <div class="rt-group-hdr">{{ d.DataSetName || 'Database / TTX Table' }}</div>
+          @for (tf of getExplorerDbFields(d); track tf.name) {
+          @if (!rtFieldFilter.trim() || tf.name.toLowerCase().includes(rtFieldFilter.trim().toLowerCase())) {
+          <div class="cr-fe-row" [class.selected]="rtPickedField === tf.name" (click)="rtPickedField = tf.name"
+            (dblclick)="assignRtField('summary', tf.name)" [title]="tf.name + (tf.meta ? ' — ' + tf.meta : '')">
+            <span class="cr-fe-dot">•</span>
+            <span class="cr-fe-label">{{ tf.name }}</span>
+            @if (tf.meta) { <span class="cr-fe-meta">{{ tf.meta }}</span> }
+          </div>
+          }
+          }
+        </div>
+      </div>
+
+      <!-- RIGHT: NAME, SUMMARY, EVALUATE, RESET WITH > TRANSFER BUTTONS -->
+      <div class="rt-right">
+        <div class="rt-name-row">
+          <label>Running Total Name</label>
+          <input [(ngModel)]="newRtName" placeholder="e.g., RTotal0" />
         </div>
 
-        <div class="wiz-body-3">
-          <!-- LEFT: SECTIONS NAVIGATION -->
-          <div class="wiz-sections-nav">
-            <div class="wiz-col-title">Sections</div>
-            <button class="wiz-sec-btn" [class.active]="wizardActiveZone === 'header'" (click)="wizardActiveZone = 'header'">
-              <span>Page / Report Header</span>
-              <span class="badge badge-rdl">{{ wizardHeaderFields.length }}</span>
-            </button>
-            <button class="wiz-sec-btn" [class.active]="wizardActiveZone === 'group'" (click)="wizardActiveZone = 'group'">
-              <span>Group Header / Footer</span>
-              <span class="badge" [class.badge-rdl]="wizardGroupField">{{ wizardGroupField ? '1' : '0' }}</span>
-            </button>
-            <button class="wiz-sec-btn" [class.active]="wizardActiveZone === 'detail'" (click)="wizardActiveZone = 'detail'">
-              <span>Details Columns</span>
-              <span class="badge badge-rdl">{{ wizardDetailCols.length }}</span>
-            </button>
-            <button class="wiz-sec-btn" [class.active]="wizardActiveZone === 'total'" (click)="wizardActiveZone = 'total'">
-              <span>Report Footer Totals</span>
-              <span class="badge badge-rdl">{{ wizardTotalFields.length }}</span>
-            </button>
-            <div style="border-top:1px solid #e2e8f0;margin:6px 0;"></div>
-            <button class="wiz-sec-btn wiz-import-btn" [class.active]="wizardActiveZone === 'import'" (click)="wizardActiveZone = 'import'">
-              <span>⊕ Import Section from Report...</span>
-            </button>
+        <!-- SUMMARY SECTION -->
+        <div class="rt-section-row">
+          <button class="btn btn-sm btn-outline rt-arrow-btn" [disabled]="!rtPickedField"
+            (click)="assignRtField('summary')" title="Set Field to summarize">&gt;</button>
+          <div class="rt-box">
+            <div class="rt-box-title">Summary</div>
+            <div class="rt-kv">
+              <label>Field to summarize</label>
+              <input [(ngModel)]="newRtField" readonly placeholder="Pick a field and click >" />
+            </div>
+            <div class="rt-kv">
+              <label>Type of summary</label>
+              <select [(ngModel)]="newRtSummary">
+                <option value="Sum">sum</option>
+                <option value="Count">count</option>
+                <option value="DistinctCount">distinct count</option>
+                <option value="Average">average</option>
+                <option value="Max">maximum</option>
+                <option value="Min">minimum</option>
+              </select>
+            </div>
           </div>
+        </div>
 
-          <!-- CENTER: ACTIVE SECTION DESIGNER (DRAG & DROP REORDER + EDIT) -->
-          <div class="wiz-center">
-            @if (wizardActiveZone === 'header') {
-              <div class="wiz-zone wiz-zone-active" (dragover)="$event.preventDefault()" (drop)="onWizardDropZone('header', $event)">
-                <div class="wiz-zone-head">
-                  <strong>Page / Report Header ({{ wizardHeaderFields.length }}) — Drag fields here or drag chips to reorder</strong>
-                  <select class="wiz-gap-select" [(ngModel)]="wizardHeaderStyle">
-                    <option value="centered">Centered Title + 2-Col</option>
-                    <option value="left">Left-Aligned + 2-Col</option>
-                    <option value="compact">Compact Header</option>
-                  </select>
-                </div>
-                <div class="wiz-chips">
-                  @for (hf of wizardHeaderFields; track $index) {
-                    <span
-                      class="wiz-chip wiz-draggable"
-                      draggable="true"
-                      (dragstart)="onWizardDragStartChip('header', $index, $event)"
-                      (dragover)="$event.preventDefault()"
-                      (drop)="onWizardDropOnChip('header', $index, $event)"
-                      title="Drag to reorder">
-                      <span class="drag-grip">⋮⋮</span>
-                      <strong>{{ hf }}</strong>
-                      <button (click)="removeWizardItem(wizardHeaderFields, $index)">×</button>
-                    </span>
-                  }
-                  @if (wizardHeaderFields.length === 0) { <span class="muted-sm">Drag fields from the right panel into this Header box</span> }
-                </div>
-              </div>
+        <!-- EVALUATE SECTION -->
+        <div class="rt-section-row">
+          <button class="btn btn-sm btn-outline rt-arrow-btn" [disabled]="!rtPickedField"
+            (click)="assignRtField('eval')" title="Evaluate on change of selected field">&gt;</button>
+          <div class="rt-box">
+            <div class="rt-box-title">Evaluate</div>
+            <label class="rt-radio"><input type="radio" name="rtEval" value="record" [(ngModel)]="newRtEvalMode" /> For
+              each record</label>
+            <div class="rt-radio-row">
+              <label class="rt-radio"><input type="radio" name="rtEval" value="field" [(ngModel)]="newRtEvalMode" /> On
+                change of field</label>
+              <input [(ngModel)]="newRtEvalField" [disabled]="newRtEvalMode !== 'field'" placeholder="Field..." />
+            </div>
+            <div class="rt-radio-row">
+              <label class="rt-radio"><input type="radio" name="rtEval" value="group" [(ngModel)]="newRtEvalMode" /> On
+                change of group</label>
+              <select [(ngModel)]="newRtEvalGroup" [disabled]="newRtEvalMode !== 'group'">
+                @for (g of d.Groups || []; track $index) {
+                <option [value]="g.FieldName">Group #{{ g.GroupNumber || ($index + 1) }}: {{ g.FieldName }}</option>
+                }
+              </select>
+            </div>
+            <div class="rt-radio-row">
+              <label class="rt-radio"><input type="radio" name="rtEval" value="formula" [(ngModel)]="newRtEvalMode" />
+                Use a formula</label>
+              <button class="btn btn-sm btn-outline" [disabled]="newRtEvalMode !== 'formula'"
+                (click)="openX2Formula(rtFormulaHolder, 'eval', 'Running Total Evaluate Formula')"
+                title="Edit Evaluate Formula">x-2</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RESET SECTION -->
+        <div class="rt-section-row">
+          <button class="btn btn-sm btn-outline rt-arrow-btn" [disabled]="!rtPickedField"
+            (click)="assignRtField('reset')" title="Reset on change of selected field">&gt;</button>
+          <div class="rt-box">
+            <div class="rt-box-title">Reset</div>
+            <label class="rt-radio"><input type="radio" name="rtReset" value="never" [(ngModel)]="newRtResetMode" />
+              Never</label>
+            <div class="rt-radio-row">
+              <label class="rt-radio"><input type="radio" name="rtReset" value="field" [(ngModel)]="newRtResetMode" />
+                On change of field</label>
+              <input [(ngModel)]="newRtResetField" [disabled]="newRtResetMode !== 'field'" placeholder="Field..." />
+            </div>
+            <div class="rt-radio-row">
+              <label class="rt-radio"><input type="radio" name="rtReset" value="group" [(ngModel)]="newRtResetMode" />
+                On change of group</label>
+              <select [(ngModel)]="newRtResetGroup" [disabled]="newRtResetMode !== 'group'">
+                @for (g of d.Groups || []; track $index) {
+                <option [value]="g.FieldName">Group #{{ g.GroupNumber || ($index + 1) }}: {{ g.FieldName }}</option>
+                }
+              </select>
+            </div>
+            <div class="rt-radio-row">
+              <label class="rt-radio"><input type="radio" name="rtReset" value="formula" [(ngModel)]="newRtResetMode" />
+                Use a formula</label>
+              <button class="btn btn-sm btn-outline" [disabled]="newRtResetMode !== 'formula'"
+                (click)="openX2Formula(rtFormulaHolder, 'reset', 'Running Total Reset Formula')"
+                title="Edit Reset Formula">x-2</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showRunningTotalModal = false">Cancel</button>
+      <button class="btn btn-primary" [disabled]="!newRtName.trim() || !newRtField"
+        (click)="saveRunningTotal()">OK</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- X-2 FORMULA WORKSHOP MODAL -->
+@if (showX2Modal) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:520px;">
+    <h3>Formula Workshop — {{ x2Title }}</h3>
+    <p class="muted">Crystal Syntax (e.g., <code>{{ '{' }}Amount{{ '}' }} &gt; 1000</code> or
+      <code>if CurrentFieldValue = 0 then crRed else crBlack</code>)
+    </p>
+    <textarea [(ngModel)]="x2FormulaText" rows="5" style="width:100%;font-family:monospace;"></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showX2Modal = false">Cancel</button>
+      <button class="btn btn-primary" (click)="saveX2Formula()">Save Formula</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- SMART LAYOUT WIZARD MODAL (3-COLUMN: LEFT SECTIONS | CENTER DESIGN | RIGHT FIELDS) -->
+@if (showLayoutWizard && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card wiz-modal">
+    <div class="wiz-head">
+      <div>
+        <h3 style="margin:0;">✦ Smart Report Layout Wizard <span class="badge"
+            [class.badge-rdl]="d.ReportFormat !== 'RPT'" [class.badge-rpt]="d.ReportFormat === 'RPT'">.{{ d.ReportFormat
+            || 'RDL' }}</span></h3>
+        <p class="muted" style="margin:2px 0 0;">Pick a section on the left, drag fields from the right into the center,
+          or import a designed section from any existing report.</p>
+      </div>
+      <button class="btn btn-sm btn-outline" (click)="showLayoutWizard = false">✕</button>
+    </div>
+
+    <div class="wiz-toolbar">
+      <span class="rib-label">Presets:</span>
+      <button class="btn btn-sm btn-outline" (click)="applyWizardPreset('invoice')">Invoice</button>
+      <button class="btn btn-sm btn-outline" (click)="applyWizardPreset('ledger')">Ledger</button>
+      <button class="btn btn-sm btn-outline" (click)="applyWizardPreset('register')">Register</button>
+      <select class="wiz-gap-select" style="max-width:220px;" [(ngModel)]="wizardImportReportCode"
+        (ngModelChange)="wizardActiveZone = 'import'; loadWizardImportReport()">
+        <option value="">+ From Existing Report...</option>
+        @for (r of wizardAvailableImportReports(); track r.ReportCode) {
+        <option [value]="r.ReportCode">[{{ r.ReportFormat }}] {{ r.ReportName }}</option>
+        }
+      </select>
+      <span class="rib-sep"></span>
+      <span class="rib-label">Column Gap:</span>
+      <select class="wiz-gap-select" [(ngModel)]="smartGapIn">
+        <option [ngValue]="0.04">0.04"</option>
+        <option [ngValue]="0.08">0.08"</option>
+        <option [ngValue]="0.12">0.12"</option>
+        <option [ngValue]="0.2">0.20"</option>
+      </select>
+      <label class="x2-row" style="margin-left:auto;"><input type="checkbox" [(ngModel)]="wizardAutoFitWidth" />
+        Auto-Fit Page Width</label>
+    </div>
+
+    <div class="wiz-body-3">
+      <!-- LEFT: ALL ACTUAL SECTIONS OF THIS REPORT -->
+      <div class="wiz-sections-nav">
+        <div class="wiz-col-title">Sections ({{ wizardSections.length }})</div>
+        <div style="overflow-y:auto;max-height:280px;display:grid;gap:5px;">
+          @for (ws of wizardSections; track $index) {
+          <button class="wiz-sec-btn wiz-draggable"
+            [class.active]="wizardActiveZone === 'section' && wizardSelectedSecIdx === $index" draggable="true"
+            (dragstart)="onWizardSecDragStart($index, $event)" (dragover)="$event.preventDefault()"
+            (drop)="onWizardSecDrop($index, $event)"
+            (click)="wizardActiveZone = 'section'; wizardSelectedSecIdx = $index" title="Drag to reorder section">
+            <span
+              style="display:flex;align-items:center;gap:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              <span class="drag-grip">⋮⋮</span>
+              {{ ws.name }}
+              @if (ws.suppressed) { <small class="hidden-tag" style="margin-left:4px;">Suppressed</small> }
+            </span>
+            <span class="badge badge-rdl">{{ ws.items.length }}</span>
+          </button>
+          }
+        </div>
+        <div style="border-top:1px solid #e2e8f0;margin:6px 0;"></div>
+        <button class="wiz-sec-btn wiz-import-btn" [class.active]="wizardActiveZone === 'import'"
+          (click)="wizardActiveZone = 'import'">
+          <span>⊕ Import Section from Report...</span>
+        </button>
+      </div>
+
+      <!-- CENTER: ACTIVE SECTION DESIGNER (ALL FIELDS/FORMULAS/TEXTS + DRAG & DROP REORDER) -->
+      <div class="wiz-center">
+        @if (wizardActiveZone === 'section' && wizardSections[wizardSelectedSecIdx]; as ws) {
+        <div class="wiz-zone wiz-zone-active" (dragover)="$event.preventDefault()"
+          (drop)="onWizardDropSection(wizardSelectedSecIdx, $event)">
+          <div class="wiz-zone-head">
+            <strong>{{ ws.name }} ({{ ws.items.length }} items) — Drag to reorder</strong>
+            <div style="display:flex;gap:10px;align-items:center;">
+              <label class="x2-row"><input type="checkbox" [(ngModel)]="ws.suppressed" /> Suppress Section</label>
+              <label class="x2-row"><input type="checkbox" [(ngModel)]="wizardAddDividers" /> Keep Lines</label>
+            </div>
+          </div>
+          <div class="wiz-chips">
+            @for (wi of ws.items; track $index) {
+            <span class="wiz-chip wiz-chip-col wiz-draggable" draggable="true"
+              (dragstart)="onWizardDragStartChip(wizardSelectedSecIdx, $index, $event)"
+              (dragover)="$event.preventDefault()" (drop)="onWizardDropOnSecChip(wizardSelectedSecIdx, $index, $event)"
+              title="Drag to reorder">
+              <span class="drag-grip">⋮⋮</span>
+              <span class="badge" [class.badge-rdl]="wi.objectType === 'Field'"
+                [class.badge-rpt]="wi.objectType === 'Formula'">
+                {{ wi.objectType === 'Formula' ? 'ƒ' : wi.objectType === 'Field' ? 'Fld' : 'Txt' }}
+              </span>
+              @if (wi.objectType === 'Text') {
+              <input class="wiz-label-edit" [(ngModel)]="wi.label" title="Text content" />
+              } @else {
+              <strong [title]="wi.value">{{ wi.value }}</strong>
+              }
+              <select class="wiz-weight" [(ngModel)]="wi.weight" title="Width">
+                <option value="narrow">Narrow</option>
+                <option value="normal">Normal</option>
+                <option value="wide">Wide</option>
+              </select>
+              <button (click)="removeWizardItem(ws.items, $index)">×</button>
+            </span>
             }
-
-            @if (wizardActiveZone === 'group') {
-              <div class="wiz-zone wiz-zone-active" (dragover)="$event.preventDefault()" (drop)="onWizardDropZone('group', $event)">
-                <div class="wiz-zone-head">
-                  <strong>Group Header / Footer</strong>
-                </div>
-                <div style="display:flex;gap:10px;align-items:center;margin-top:8px;">
-                  <select [(ngModel)]="wizardGroupField" style="flex:1;">
-                    <option value="">(No Grouping)</option>
-                    @for (f of wizardAllFields(); track f) { <option [value]="f">{{ f }}</option> }
-                  </select>
-                  <select class="wiz-gap-select" [(ngModel)]="wizardGroupDir">
-                    <option value="Ascending">Ascending</option>
-                    <option value="Descending">Descending</option>
-                  </select>
-                </div>
-                <p class="muted-sm" style="margin-top:10px;">Tip: You can also drag any field from the right panel here to group by it.</p>
-              </div>
+            @if (ws.items.length === 0) {
+            <span class="muted-sm">This section is empty — drag fields from the right panel here to add them.</span>
             }
+          </div>
+        </div>
+        }
 
-            @if (wizardActiveZone === 'detail') {
-              <div class="wiz-zone wiz-zone-active" (dragover)="$event.preventDefault()" (drop)="onWizardDropZone('detail', $event)">
-                <div class="wiz-zone-head">
-                  <strong>Details Columns ({{ wizardDetailCols.length }}) — Drag to reorder</strong>
-                  <div style="display:flex;gap:10px;align-items:center;">
-                    <label class="x2-row"><input type="checkbox" [(ngModel)]="wizardAddHeaderLabels" /> Add Column Headers</label>
-                    <label class="x2-row"><input type="checkbox" [(ngModel)]="wizardAddDividers" /> Divider Lines</label>
-                  </div>
-                </div>
-                <div class="wiz-chips">
-                  @for (col of wizardDetailCols; track $index) {
-                    <span
-                      class="wiz-chip wiz-chip-col wiz-draggable"
-                      draggable="true"
-                      (dragstart)="onWizardDragStartChip('detail', $index, $event)"
-                      (dragover)="$event.preventDefault()"
-                      (drop)="onWizardDropOnChip('detail', $index, $event)"
-                      title="Drag to reorder column">
-                      <span class="drag-grip">⋮⋮</span>
-                      <strong>{{ col.field }}</strong>
-                      <input class="wiz-label-edit" [(ngModel)]="col.label" placeholder="Header label" title="Column Header Label" />
-                      <select class="wiz-weight" [(ngModel)]="col.weight" title="Column Width">
-                        <option value="narrow">Narrow</option>
-                        <option value="normal">Normal</option>
-                        <option value="wide">Wide</option>
-                      </select>
-                      <button (click)="removeWizardItem(wizardDetailCols, $index)">×</button>
-                    </span>
-                  }
-                  @if (wizardDetailCols.length === 0) { <span class="muted-sm">Drag fields from the right panel here to build aligned columns</span> }
-                </div>
-              </div>
-            }
+        @if (wizardActiveZone === 'import') {
+        <div class="wiz-zone wiz-zone-active">
+          <div class="wiz-zone-head">
+            <strong>Import Section from Compatible Report</strong>
+            <label class="x2-row"><input type="checkbox" [(ngModel)]="wizardImportSameSchemaOnly" /> Same TTX / Module
+              Only</label>
+          </div>
+          <p class="muted-sm" style="margin:0 0 8px;">Select a report from <strong>Presets → + From Existing
+              Report...</strong> above (filtered to matching TTX/Form by default to prevent field clashes).</p>
 
-            @if (wizardActiveZone === 'total') {
-              <div class="wiz-zone wiz-zone-active" (dragover)="$event.preventDefault()" (drop)="onWizardDropZone('total', $event)">
-                <div class="wiz-zone-head">
-                  <strong>Report Footer Totals ({{ wizardTotalFields.length }}) — Drag to reorder</strong>
-                  <div style="display:flex;gap:10px;align-items:center;">
-                    <label class="x2-row"><input type="checkbox" [(ngModel)]="wizardIncludePageNumbers" /> Page N of M</label>
-                    <label class="x2-row"><input type="checkbox" [(ngModel)]="wizardIncludeSignature" /> Signatory</label>
-                  </div>
-                </div>
-                <div class="wiz-chips">
-                  @for (tf of wizardTotalFields; track $index) {
-                    <span
-                      class="wiz-chip wiz-draggable"
-                      draggable="true"
-                      (dragstart)="onWizardDragStartChip('total', $index, $event)"
-                      (dragover)="$event.preventDefault()"
-                      (drop)="onWizardDropOnChip('total', $index, $event)"
-                      title="Drag to reorder">
-                      <span class="drag-grip">⋮⋮</span>
-                      Sum({{ tf }})
-                      <button (click)="removeWizardItem(wizardTotalFields, $index)">×</button>
-                    </span>
-                  }
-                  @if (wizardTotalFields.length === 0) { <span class="muted-sm">Drag amount fields from the right panel here to auto-align totals under columns</span> }
-                </div>
-              </div>
-            }
-
-            @if (wizardActiveZone === 'import') {
-              <div class="wiz-zone wiz-zone-active">
-                <div class="wiz-zone-head">
-                  <strong>Import a Designed Section from Any Existing Report</strong>
-                </div>
-                <p class="muted-sm" style="margin:0 0 8px;">Pick an existing `.RPT` or `.RDL` report, inspect its sections, and copy just the section you want (e.g. `Page Header` or `Details`) into your report.</p>
-                <div style="display:flex;gap:8px;align-items:center;">
-                  <select [(ngModel)]="wizardImportReportCode" style="flex:1;">
-                    <option value="">-- Select an existing report --</option>
-                    @for (r of wizardAvailableImportReports(); track r.ReportCode) {
-                      <option [value]="r.ReportCode">[{{ r.ReportFormat }}] {{ r.ReportName }} ({{ r.FileName }})</option>
-                    }
-                  </select>
-                  <button class="btn btn-sm btn-primary" [disabled]="!wizardImportReportCode || wizardImportLoading" (click)="loadWizardImportReport()">
-                    {{ wizardImportLoading ? 'Loading...' : 'Load Sections' }}
-                  </button>
-                </div>
-
-                @if (wizardImportDoc(); as imp) {
-                  <div style="margin-top:12px;display:grid;gap:6px;max-height:240px;overflow-y:auto;">
-                    @for (sec of imp.Sections; track $index) {
-                      <div class="wiz-field-row">
-                        <div>
-                          <strong>{{ sec.Name }}</strong>
-                          <span class="muted-sm" style="margin-left:8px;">{{ sec.Items.length }} items ({{ sec.HeightIn }}in)</span>
-                        </div>
-                        <div style="display:flex;gap:6px;">
-                          <button class="btn btn-sm btn-outline" (click)="importSectionFromOtherReport(sec, 'same')">Replace Matching Section</button>
-                          <button class="btn btn-sm btn-primary" (click)="importSectionFromOtherReport(sec, 'new')">+ Add as New Section</button>
-                        </div>
-                      </div>
-                    }
-                  </div>
+          @if (wizardImportDoc(); as imp) {
+          <div style="margin-top:10px;display:grid;gap:6px;max-height:270px;overflow-y:auto;">
+            @for (sec of imp.Sections; track $index) {
+            @let compat = getImportSectionCompat(sec);
+            <div class="wiz-field-row">
+              <div>
+                <strong>{{ sec.Name }}</strong>
+                <span class="muted-sm" style="margin-left:8px;">{{ sec.Items.length }} items ({{ sec.HeightIn
+                  }}in)</span>
+                @if (compat.total > 0) {
+                @if (compat.incompatible.length === 0) {
+                <span class="badge badge-rdl" style="margin-left:6px;">All fields compatible</span>
+                } @else {
+                <span class="badge badge-warn" style="margin-left:6px;"
+                  [title]="'Missing in current TTX: ' + compat.incompatible.join(', ')">
+                  {{ compat.incompatible.length }} incompatible
+                </span>
+                }
                 }
               </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-sm btn-outline" (click)="importSectionFromOtherReport(sec, 'same')">Replace
+                  Matching</button>
+                <button class="btn btn-sm btn-primary" (click)="importSectionFromOtherReport(sec, 'new')">+ Add
+                  New</button>
+              </div>
+            </div>
             }
           </div>
+          }
+        </div>
+        }
+      </div>
 
-          <!-- RIGHT: DRAGGABLE FIELDS -->
-          <div class="wiz-right">
-            <div class="wiz-col-title">Fields (Drag to Center)</div>
-            <input [(ngModel)]="wizardFieldFilter" placeholder="Filter fields..." style="margin-bottom:8px;" />
-            <div class="wiz-field-list">
-              @for (f of wizardAllFields(); track f) {
-                <div
-                  class="wiz-field-row wiz-draggable"
-                  draggable="true"
-                  (dragstart)="onWizardDragStartNew(f, $event)"
-                  title="Drag into center section or click + Add">
-                  <span class="drag-grip">⋮⋮</span>
-                  <span class="wiz-fname" [title]="f" style="flex:1;">{{ f }}</span>
-                  @if (wizardActiveZone !== 'import') {
-                    <button class="btn btn-sm btn-outline" (click)="addToWizardZone(f, wizardActiveZone)">+</button>
-                  }
-                </div>
-              }
-            </div>
+      <!-- RIGHT: DRAGGABLE FIELDS -->
+      <div class="wiz-right">
+        <div class="wiz-col-title">Fields (Drag to Center)</div>
+        <input [(ngModel)]="wizardFieldFilter" placeholder="Filter fields..." style="margin-bottom:8px;" />
+        <div class="wiz-field-list">
+          @for (f of wizardAllFields(); track f) {
+          <div class="wiz-field-row wiz-draggable" draggable="true" (dragstart)="onWizardDragStartNew(f, $event)"
+            title="Drag into center section or click + Add">
+            <span class="drag-grip">⋮⋮</span>
+            <span class="wiz-fname" [title]="f" style="flex:1;">{{ f }}</span>
+            @if (wizardActiveZone === 'section') {
+            <button class="btn btn-sm btn-outline" (click)="addFieldToWizardSection(f)">+</button>
+            }
           </div>
-        </div>
-
-        <div class="modal-actions">
-          <button class="btn btn-outline" (click)="showLayoutWizard = false">Cancel</button>
-          <button class="btn btn-primary" (click)="applyLayoutWizard()">✦ Apply &amp; Auto-Align to Canvas</button>
+          }
         </div>
       </div>
     </div>
-  }
 
-  <!-- PDF PREVIEW MODAL -->
-  @if (pdfUrl()) {
-    <div class="modal-backdrop">
-      <div class="modal-card modal-pdf">
-        <div class="modal-pdf-head">
-          <strong>{{ pdfTitle() }}</strong>
-          <button class="btn btn-sm btn-outline" (click)="closePdfModal()">Close</button>
-        </div>
-        <iframe [src]="pdfUrl()!" class="pdf-frame"></iframe>
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showLayoutWizard = false">Cancel</button>
+      <button class="btn btn-primary" (click)="applyLayoutWizard()">✦ Apply &amp; Auto-Align to Canvas</button>
+    </div>
+  </div>
+</div>
+}
+
+<input id="crystalPicInput" type="file" accept="image/*" style="display:none"
+  (change)="onPictureFileSelected($event)" />
+
+<!-- CHART EXPERT MODAL -->
+@if (showChartExpert && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:460px;">
+    <h3>Chart Expert</h3>
+    <label>Chart Type</label>
+    <select [(ngModel)]="chartType">
+      <option value="Bar">Bar Chart</option>
+      <option value="Pie">Pie Chart</option>
+      <option value="Line">Line Chart</option>
+    </select>
+    <label style="margin-top:8px;">Chart Title</label>
+    <input [(ngModel)]="chartTitle" />
+    <div class="form-row-2" style="margin-top:8px;">
+      <div>
+        <label>On Change Of (Category)</label>
+        <select [(ngModel)]="chartCategoryField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}
+          </option> }</select>
+      </div>
+      <div>
+        <label>Show Value (Summary)</label>
+        <select [(ngModel)]="chartValueField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}
+          </option> }</select>
       </div>
     </div>
-  }
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showChartExpert = false">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmInsertChart()">Insert Chart</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- CROSS-TAB EXPERT MODAL -->
+@if (showCrossTabExpert && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:460px;">
+    <h3>Cross-Tab Expert</h3>
+    <label>Rows Field</label>
+    <select [(ngModel)]="crossTabRowField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option>
+      }</select>
+    <label style="margin-top:8px;">Columns Field</label>
+    <select [(ngModel)]="crossTabColField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option>
+      }</select>
+    <label style="margin-top:8px;">Summarized Field (Sum)</label>
+    <select [(ngModel)]="crossTabSummaryField">@for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}
+      </option> }</select>
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showCrossTabExpert = false">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmInsertCrossTab()">Insert Cross-Tab</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- SUBREPORT EXPERT MODAL -->
+@if (showSubreportExpert && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card" style="width:480px;">
+    <h3>Insert Subreport</h3>
+    <label>Choose Existing Report</label>
+    <select [(ngModel)]="subreportCode">
+      @for (r of wizardAvailableImportReports(); track r.ReportCode) {
+      <option [value]="r.ReportCode">[{{ r.ReportFormat }}] {{ r.ReportName }}</option>
+      }
+    </select>
+    <label style="margin-top:8px;">Subreport Link Field (Optional)</label>
+    <select [(ngModel)]="subreportLinkField">
+      <option value="">(None)</option>
+      @for (f of d.AvailableFields; track f) { <option [value]="f">{{ f }}</option> }
+    </select>
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showSubreportExpert = false">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmInsertSubreport()">Insert Subreport</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- REUSABLE CRYSTAL FIELD EXPLORER TREE -->
+<ng-template #fieldExplorerTree let-d>
+  <div class="cr-fe-wrap">
+    <div class="cr-fe-bar">
+      <button class="cr-fe-btn" [disabled]="!explorerSelected" (click)="explorerInsertSelected()"
+        title="Insert to Report">+ Insert</button>
+      <button class="cr-fe-btn" (click)="explorerNewForCategory()" title="New Formula / Parameter / Running Total">+
+        New</button>
+      <button class="cr-fe-btn"
+        [disabled]="!explorerSelected || (explorerSelected.kind !== 'formula' && explorerSelected.kind !== 'param' && explorerSelected.kind !== 'running')"
+        (click)="explorerEditSelected()" title="Edit Selected">✎</button>
+      <button class="cr-fe-btn" [disabled]="explorerSelected?.kind !== 'formula'" (click)="explorerRenameSelected()"
+        title="Rename Formula">Rename</button>
+      <button class="cr-fe-btn cr-fe-btn-del"
+        [disabled]="!explorerSelected || (explorerSelected.kind !== 'formula' && explorerSelected.kind !== 'param' && explorerSelected.kind !== 'running')"
+        (click)="explorerDeleteSelected()" title="Delete Selected">✕</button>
+    </div>
+
+    <input class="cr-fe-search" [(ngModel)]="explorerFilter" placeholder="Filter fields..." />
+
+    <div class="cr-fe-tree">
+      @let dbFields = getExplorerDbFields(d);
+      @let grpFields = getExplorerGroupNameFields(d);
+
+      <!-- 1. DATABASE FIELDS -->
+      <div class="cr-fe-cat" [class.active]="explorerActiveCat === 'db'"
+        (click)="explorerGroupOpen.db = !explorerGroupOpen.db; selectExplorerCategory('db')">
+        <span class="cr-fe-caret">{{ explorerGroupOpen.db ? '▾' : '▸' }}</span>
+        <span class="cr-fe-ico cr-ico-db">DB</span>
+        <span class="cr-fe-cat-name">Database Fields</span>
+        <span class="cr-fe-cnt">{{ dbFields.length }}</span>
+      </div>
+      @if (explorerGroupOpen.db) {
+      <div class="cr-fe-branch">
+        @for (tf of dbFields; track tf.name) {
+        @if (matchesExplorerFilter(tf.name)) {
+        <div class="cr-fe-row" [class.selected]="explorerSelected?.kind === 'db' && explorerSelected?.name === tf.name"
+          draggable="true" (dragstart)="onFieldDragStart(tf.name, $event)" (click)="selectExplorerItem('db', tf.name)"
+          (dblclick)="insertField(tf.name)" [title]="tf.name + (tf.meta ? ' — ' + tf.meta : '')">
+          <span class="cr-fe-dot">•</span>
+          <span class="cr-fe-label">{{ tf.name }}</span>
+          @if (tf.meta) { <span class="cr-fe-meta">{{ tf.meta }}</span> }
+          <button class="cr-fe-act" (click)="$event.stopPropagation(); insertField(tf.name)" title="Insert">+</button>
+        </div>
+        }
+        }
+      </div>
+      }
+
+      <!-- 2. FORMULA FIELDS (x+1) -->
+      <div class="cr-fe-cat" [class.active]="explorerActiveCat === 'formula'"
+        (click)="explorerGroupOpen.formula = !explorerGroupOpen.formula; selectExplorerCategory('formula')">
+        <span class="cr-fe-caret">{{ explorerGroupOpen.formula ? '▾' : '▸' }}</span>
+        <span class="cr-fe-ico cr-ico-fn">x+1</span>
+        <span class="cr-fe-cat-name">Formula Fields</span>
+        <span class="cr-fe-cnt">{{ d.FormulaFields?.length || 0 }}</span>
+        <button class="cr-fe-cat-add" (click)="$event.stopPropagation(); openNewFormulaNamePrompt()"
+          title="New Formula">+</button>
+      </div>
+      @if (explorerGroupOpen.formula && d.FormulaFields?.length) {
+      <div class="cr-fe-branch">
+        @for (ff of d.FormulaFields; track ff.Name) {
+        @if (matchesExplorerFilter(ff.Name)) {
+        <div class="cr-fe-row"
+          [class.selected]="explorerSelected?.kind === 'formula' && explorerSelected?.name === ff.Name"
+          (click)="selectExplorerItem('formula', ff.Name, ff.Text)" (dblclick)="openFormulaWorkshop(ff.Name, ff.Text)"
+          [title]="'@' + ff.Name">
+          <span class="cr-fe-ico-sm">ƒ</span>
+          <span class="cr-fe-label">&#64;{{ ff.Name }}</span>
+          <button class="cr-fe-act" (click)="$event.stopPropagation(); openFormulaWorkshop(ff.Name, ff.Text)"
+            title="Edit Formula">✎</button>
+          <button class="cr-fe-act" (click)="$event.stopPropagation(); insertFormulaField(ff.Name)"
+            title="Insert">+</button>
+        </div>
+        }
+        }
+      </div>
+      }
+
+      <!-- 3. PARAMETER FIELDS ([?]) -->
+      <div class="cr-fe-cat" [class.active]="explorerActiveCat === 'param'"
+        (click)="explorerGroupOpen.param = !explorerGroupOpen.param; selectExplorerCategory('param')">
+        <span class="cr-fe-caret">{{ explorerGroupOpen.param ? '▾' : '▸' }}</span>
+        <span class="cr-fe-ico cr-ico-pm">[?]</span>
+        <span class="cr-fe-cat-name">Parameter Fields</span>
+        <span class="cr-fe-cnt">{{ d.Parameters?.length || 0 }}</span>
+        <button class="cr-fe-cat-add" (click)="$event.stopPropagation(); openParamModal()"
+          title="New Parameter">+</button>
+      </div>
+      @if (explorerGroupOpen.param && d.Parameters?.length) {
+      <div class="cr-fe-branch">
+        @for (p of d.Parameters; track p.Name) {
+        @if (matchesExplorerFilter(p.Name)) {
+        <div class="cr-fe-row"
+          [class.selected]="explorerSelected?.kind === 'param' && explorerSelected?.name === p.Name"
+          (click)="selectExplorerItem('param', p.Name)" (dblclick)="insertField('?' + p.Name)" [title]="'?' + p.Name">
+          <span class="cr-fe-ico-sm">?</span>
+          <span class="cr-fe-label">{{ p.Name }}</span>
+          <span class="cr-fe-meta">{{ p.DataType }}</span>
+          <button class="cr-fe-act" (click)="$event.stopPropagation(); insertField('?' + p.Name)"
+            title="Insert">+</button>
+        </div>
+        }
+        }
+      </div>
+      }
+
+      <!-- 4. RUNNING TOTAL FIELDS (Σ) -->
+      <div class="cr-fe-cat" [class.active]="explorerActiveCat === 'running'"
+        (click)="explorerGroupOpen.running = !explorerGroupOpen.running; selectExplorerCategory('running')">
+        <span class="cr-fe-caret">{{ explorerGroupOpen.running ? '▾' : '▸' }}</span>
+        <span class="cr-fe-ico cr-ico-rt">Σ</span>
+        <span class="cr-fe-cat-name">Running Total Fields</span>
+        <span class="cr-fe-cnt">{{ d.RunningTotals?.length || 0 }}</span>
+        <button class="cr-fe-cat-add" (click)="$event.stopPropagation(); openRunningTotalModal()"
+          title="New Running Total">+</button>
+      </div>
+      @if (explorerGroupOpen.running && d.RunningTotals?.length) {
+      <div class="cr-fe-branch">
+        @for (rt of d.RunningTotals; track rt.Name) {
+        @if (matchesExplorerFilter(rt.Name)) {
+        <div class="cr-fe-row"
+          [class.selected]="explorerSelected?.kind === 'running' && explorerSelected?.name === rt.Name"
+          (click)="selectExplorerItem('running', rt.Name)" (dblclick)="insertField('#' + rt.Name)"
+          [title]="'#' + rt.Name">
+          <span class="cr-fe-ico-sm">#</span>
+          <span class="cr-fe-label">{{ rt.Name }}</span>
+          <span class="cr-fe-meta">{{ rt.SummaryType }}</span>
+          <button class="cr-fe-act" (click)="$event.stopPropagation(); insertField('#' + rt.Name)"
+            title="Insert">+</button>
+        </div>
+        }
+        }
+      </div>
+      }
+
+      <!-- 5. GROUP NAME FIELDS -->
+      <div class="cr-fe-cat" [class.active]="explorerActiveCat === 'group'"
+        (click)="explorerGroupOpen.groupName = !explorerGroupOpen.groupName; selectExplorerCategory('group')">
+        <span class="cr-fe-caret">{{ explorerGroupOpen.groupName ? '▾' : '▸' }}</span>
+        <span class="cr-fe-ico cr-ico-gr">G</span>
+        <span class="cr-fe-cat-name">Group Name Fields</span>
+        <span class="cr-fe-cnt">{{ grpFields.length }}</span>
+      </div>
+      @if (explorerGroupOpen.groupName && grpFields.length) {
+      <div class="cr-fe-branch">
+        @for (gf of grpFields; track gf.expr) {
+        @if (matchesExplorerFilter(gf.label)) {
+        <div class="cr-fe-row"
+          [class.selected]="explorerSelected?.kind === 'group' && explorerSelected?.name === gf.label"
+          (click)="selectExplorerItem('group', gf.label)" (dblclick)="insertField(gf.expr)" [title]="gf.expr">
+          <span class="cr-fe-dot">•</span>
+          <span class="cr-fe-label">{{ gf.label }}</span>
+          <button class="cr-fe-act" (click)="$event.stopPropagation(); insertField(gf.expr)" title="Insert">+</button>
+        </div>
+        }
+        }
+      </div>
+      }
+
+      <!-- 6. SPECIAL FIELDS -->
+      <div class="cr-fe-cat" [class.active]="explorerActiveCat === 'special'"
+        (click)="explorerGroupOpen.special = !explorerGroupOpen.special; selectExplorerCategory('special')">
+        <span class="cr-fe-caret">{{ explorerGroupOpen.special ? '▾' : '▸' }}</span>
+        <span class="cr-fe-ico cr-ico-sp">★</span>
+        <span class="cr-fe-cat-name">Special Fields</span>
+        <span class="cr-fe-cnt">{{ specialFields.length }}</span>
+      </div>
+      @if (explorerGroupOpen.special) {
+      <div class="cr-fe-branch">
+        @for (sf of specialFields; track sf.name) {
+        @if (matchesExplorerFilter(sf.name)) {
+        <div class="cr-fe-row"
+          [class.selected]="explorerSelected?.kind === 'special' && explorerSelected?.name === sf.name"
+          (click)="selectExplorerItem('special', sf.name)" (dblclick)="insertSpecialField(sf)" [title]="sf.name">
+          <span class="cr-fe-dot">•</span>
+          <span class="cr-fe-label">{{ sf.name }}</span>
+          <button class="cr-fe-act" (click)="$event.stopPropagation(); insertSpecialField(sf)" title="Insert">+</button>
+        </div>
+        }
+        }
+      </div>
+      }
+    </div>
+  </div>
+</ng-template>
+
+<!-- 3-PANE CRYSTAL FORMULA EDITOR MODAL -->
+@if (showFormulaWorkshop && doc(); as d) {
+<div class="modal-backdrop">
+  <div class="modal-card fe-modal-card">
+    <div class="fe-modal-head">
+      <div class="fe-modal-title-wrap">
+        <span class="fe-title-badge">fx</span>
+        <h3 style="margin:0;">Formula Editor</h3>
+        <code class="fe-name-pill">&#64;{{ editingFormulaName }}</code>
+      </div>
+      <button class="btn btn-sm btn-outline" (click)="showFormulaWorkshop = false" title="Close">✕</button>
+    </div>
+
+    <!-- CRYSTAL FORMULA TOOLBAR -->
+    <div class="wiz-toolbar fe-toolbar">
+      <button class="btn btn-sm btn-outline" (click)="checkFormulaSyntax()" title="Check formula syntax (x-2)">✓ Check
+        (x-2)</button>
+      <span class="rib-sep"></span>
+      <button class="btn btn-sm btn-outline" [disabled]="!formulaUndoStack.length" (click)="formulaUndo()"
+        title="Undo (Ctrl+Z)">↶</button>
+      <button class="btn btn-sm btn-outline" [disabled]="!formulaRedoStack.length" (click)="formulaRedo()"
+        title="Redo (Ctrl+Y)">↷</button>
+      <span class="rib-sep"></span>
+      <select class="wiz-gap-select fe-select" [ngModel]="editingFormulaName"
+        (ngModelChange)="switchFormulaInEditor($event)" title="Switch Formula">
+        <option [value]="editingFormulaName">&#64;{{ editingFormulaName }}</option>
+        @for (ff of d.FormulaFields || []; track ff.Name) {
+        @if (ff.Name !== editingFormulaName) {
+        <option [value]="ff.Name">&#64;{{ ff.Name }}</option>
+        }
+        }
+      </select>
+      <select class="wiz-gap-select fe-select" [(ngModel)]="formulaSyntaxMode">
+        <option value="Crystal">Crystal Syntax</option>
+        <option value="Basic">Basic Syntax</option>
+      </select>
+      <button class="btn btn-sm btn-outline fe-trees-btn" (click)="showFormulaTrees = !showFormulaTrees">
+        {{ showFormulaTrees ? 'Hide Trees' : 'Show Trees' }}
+      </button>
+    </div>
+
+    <!-- TOP 3 PANES: REPORT FIELDS | FUNCTIONS | OPERATORS -->
+    @if (showFormulaTrees) {
+    <div class="fe-grid">
+      <!-- PANE 1: REPORT FIELDS -->
+      <div class="fe-pane">
+        <div class="fe-pane-head">Report Fields <span class="fe-pane-hint">Click to insert</span></div>
+        <div class="fe-list">
+          @if (d.FormulaFields?.length) {
+          <div class="fe-group-lbl">Formula Fields (x+1)</div>
+          @for (ff of d.FormulaFields; track ff.Name) {
+          <button class="fe-item" [title]="'{@' + ff.Name + '}'"
+            (click)="appendToFormulaEditor('{@' + ff.Name + '}')"><span class="fn-badge">ƒ</span>
+            &#64;{{ ff.Name }}</button>
+          }
+          }
+          @if (d.RunningTotals?.length) {
+          <div class="fe-group-lbl">Running Totals (Σ)</div>
+          @for (rt of d.RunningTotals; track rt.Name) {
+          <button class="fe-item" [title]="'{#' + rt.Name + '}'"
+            (click)="appendToFormulaEditor('{#' + rt.Name + '}')">#{{ rt.Name }}</button>
+          }
+          }
+          @if (d.Parameters?.length) {
+          <div class="fe-group-lbl">Parameter Fields (?)</div>
+          @for (p of d.Parameters; track p.Name) {
+          <button class="fe-item" [title]="'{?' + p.Name + '}'" (click)="appendToFormulaEditor('{?' + p.Name + '}')">?{{
+            p.Name }}</button>
+          }
+          }
+          <div class="fe-group-lbl">Database / TTX Fields</div>
+          @for (f of d.AvailableFields; track f) {
+          <button class="fe-item" [title]="'{' + f + '}'" (click)="appendToFormulaEditor('{' + f + '}')">{{ '{' }}{{ f
+            }}{{ '}' }}</button>
+          }
+        </div>
+      </div>
+
+      <!-- PANE 2: FUNCTIONS TREE -->
+      <div class="fe-pane">
+        <div class="fe-pane-head">Functions</div>
+        <div class="fe-list">
+          @for (grp of formulaFunctions; track grp.cat) {
+          <button class="fe-cat" (click)="openFormulaCat = openFormulaCat === grp.cat ? '' : grp.cat">
+            <span>{{ grp.cat }}</span><span>{{ openFormulaCat === grp.cat ? '▾' : '▸' }}</span>
+          </button>
+          @if (openFormulaCat === grp.cat) {
+          @for (fn of grp.items; track fn) {
+          <button class="fe-item fe-item-mono" [title]="fn" (click)="appendToFormulaEditor(fn)">{{ fn }}</button>
+          }
+          }
+          }
+        </div>
+      </div>
+
+      <!-- PANE 3: OPERATORS TREE -->
+      <div class="fe-pane">
+        <div class="fe-pane-head">Operators</div>
+        <div class="fe-list">
+          @for (og of formulaOperatorGroups; track og.cat) {
+          <button class="fe-cat" (click)="openOperatorCat = openOperatorCat === og.cat ? '' : og.cat">
+            <span>{{ og.cat }}</span><span>{{ openOperatorCat === og.cat ? '▾' : '▸' }}</span>
+          </button>
+          @if (openOperatorCat === og.cat) {
+          <div class="fe-op-grid">
+            @for (op of og.items; track op) {
+            <button class="fe-op-chip" (click)="appendToFormulaEditor(op)">{{ op }}</button>
+            }
+          </div>
+          }
+          }
+        </div>
+      </div>
+    </div>
+    }
+
+    <div class="fe-expr-head">
+      <label style="margin:0;">Formula Expression ({{ formulaSyntaxMode }} Syntax)</label>
+      <span class="fe-shortcut-hint">Ctrl+Z Undo · Ctrl+Y Redo</span>
+    </div>
+    <div class="fe-code-wrap">
+      <pre id="crystalFormulaHighlight" class="fe-highlight" aria-hidden="true"
+        [innerHTML]="highlightCrystalFormula(editingFormulaText)"></pre>
+      <textarea id="crystalFormulaTextarea" class="fe-textarea fe-textarea-overlay" [ngModel]="editingFormulaText"
+        (ngModelChange)="onFormulaInput($event)" (keydown)="onFormulaKeyDown($event)"
+        (scroll)="syncFormulaScroll($event)" rows="6" spellcheck="false"
+        placeholder='e.g., if {CreditAmount} > 0 then {CreditAmount} else 0'></textarea>
+    </div>
+
+    @if (formulaSyntaxResult; as sr) {
+    <div style="margin-top:8px;padding:8px 12px;border-radius:8px;font-size:12.5px;font-weight:600;"
+      [style.background]="sr.ok ? '#dcfce7' : '#fee2e2'" [style.color]="sr.ok ? '#166534' : '#991b1b'">
+      {{ sr.ok ? '✓ ' : '✕ ' }}{{ sr.message }}
+    </div>
+    }
+
+    @if (formulaSaveErrorPrompt) {
+    <div
+      style="margin-top:10px;padding:12px;border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <span style="font-size:13px;font-weight:600;color:#92400e;">There is an error in this formula. Do you want to save
+        it anyway?</span>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-sm btn-outline" (click)="formulaSaveErrorPrompt = false">No (Fix)</button>
+        <button class="btn btn-sm btn-warn" (click)="saveFormulaWorkshop(true)">Yes, Save Anyway</button>
+      </div>
+    </div>
+    }
+
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showFormulaWorkshop = false">Cancel</button>
+      <button class="btn btn-primary" (click)="saveFormulaWorkshop(false)">Save &amp; Close</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- FORMULA NAME PROMPT (must sit above Formula Editor modal) -->
+@if (showFormulaNameModal) {
+<div class="modal-backdrop" style="z-index: 10050;">
+  <div class="modal-card" style="width:360px;">
+    <h3>Formula Name</h3>
+    <label>Name</label>
+    <input [(ngModel)]="newFormulaNameInput" placeholder="e.g., Fo_NetTotal" (keydown.enter)="confirmFormulaName()" />
+    <div class="modal-actions">
+      <button class="btn btn-outline" (click)="showFormulaNameModal = false">Cancel</button>
+      <button class="btn btn-primary" (click)="confirmFormulaName()">OK</button>
+    </div>
+  </div>
+</div>
+}
+
+<!-- PDF PREVIEW MODAL -->
+@if (pdfUrl()) {
+<div class="modal-backdrop">
+  <div class="modal-card modal-pdf">
+    <div class="modal-pdf-head">
+      <strong>{{ pdfTitle() }}</strong>
+      <button class="btn btn-sm btn-outline" (click)="closePdfModal()">Close</button>
+    </div>
+    <iframe [src]="pdfUrl()!" class="pdf-frame"></iframe>
+  </div>
+</div>
+}
 }

@@ -66,6 +66,18 @@ export class ReportApiService {
     });
   }
 
+  verifyTtx(payload: {
+    ReportCode: string;
+    TtxName?: string;
+    TtxContent?: string;
+    CurrentFields: any[];
+    UsedFields: string[];
+  }): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/reports/verify-ttx`, payload, {
+      headers: this.headers()
+    });
+  }
+
   saveDraft(code: string, model: RdlDocumentModel): Observable<any> {
     return this.http.post(`${this.baseUrl}/reports/draft`, {
       ReportCode: code,

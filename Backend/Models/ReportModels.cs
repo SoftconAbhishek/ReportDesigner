@@ -80,7 +80,9 @@ namespace ReportDesignerAPI.Models
         public bool Underline { get; set; }
         public string Color { get; set; }
         public string BackgroundColor { get; set; }
-        public string BorderStyle { get; set; } = "None"; // None | Solid
+        public string BorderStyle { get; set; } = "None"; // None | Solid | Dashed | Dotted
+        public double LineWidthPt { get; set; } = 0.5; // 0.5 = Hairline, 0.75, 1, 1.5, 2.25, 3, 4.5, 6
+        public bool MoveToBottom { get; set; }
         public string TextAlign { get; set; }  // Left | Center | Right
         public bool Hidden { get; set; }
         public string VisibilityExpression { get; set; }
@@ -150,9 +152,16 @@ namespace ReportDesignerAPI.Models
     {
         public string Name { get; set; }
         public string FieldName { get; set; }
-        public string SummaryType { get; set; } = "Sum"; // Sum | Count | Average | Max | Min
+        public string SummaryType { get; set; } = "Sum"; // Sum | Count | DistinctCount | Average | Max | Min
         public string ResetOn { get; set; } = "Never"; // Never | Group | Record
         public string ResetGroup { get; set; }
+        public string EvaluateMode { get; set; }
+        public string EvaluateField { get; set; }
+        public string EvaluateGroup { get; set; }
+        public string EvaluateFormula { get; set; }
+        public string ResetMode { get; set; }
+        public string ResetField { get; set; }
+        public string ResetFormula { get; set; }
     }
 
     public class RdlColumnModel
@@ -180,11 +189,18 @@ namespace ReportDesignerAPI.Models
         public string Orientation { get; set; } // Portrait | Landscape
     }
 
+    public class FormulaFieldModel
+    {
+        public string Name { get; set; }
+        public string Text { get; set; }
+    }
+
     public class RdlDocumentModel
     {
         public string ReportCode { get; set; }
         public string ReportName { get; set; }
         public string ReportFormat { get; set; } = "RDL";
+        public string RptVersion { get; set; } = ""; // e.g., 8.5, 10.5+
         public int CurrentVersion { get; set; }
         public bool IsDraft { get; set; }
         public RdlPageSetup PageSetup { get; set; } = new RdlPageSetup();
@@ -192,12 +208,17 @@ namespace ReportDesignerAPI.Models
         public List<RdlTextboxModel> Textboxes { get; set; } = new List<RdlTextboxModel>();
         public List<RdlColumnModel> Columns { get; set; } = new List<RdlColumnModel>();
         public List<string> AvailableFields { get; set; } = new List<string>();
+        public string DataSetName { get; set; } = "";
+        public string UploadedTtxName { get; set; } = "";
+        public string UploadedTtxContent { get; set; } = "";
         public List<TtxFieldModel> TtxFields { get; set; } = new List<TtxFieldModel>();
         public List<ReportGroupModel> Groups { get; set; } = new List<ReportGroupModel>();
         public List<ReportSortModel> Sorts { get; set; } = new List<ReportSortModel>();
         public string SelectionFormula { get; set; } = "";
+        public string GroupSelectionFormula { get; set; } = "";
         public List<ReportParameterModel> Parameters { get; set; } = new List<ReportParameterModel>();
         public List<RunningTotalModel> RunningTotals { get; set; } = new List<RunningTotalModel>();
+        public List<FormulaFieldModel> FormulaFields { get; set; } = new List<FormulaFieldModel>();
     }
 
     public class SaveReportRequest
@@ -206,6 +227,26 @@ namespace ReportDesignerAPI.Models
         public RdlDocumentModel Model { get; set; }
         public string ChangeNote { get; set; }
         public string PerformedBy { get; set; }
+    }
+
+    public class VerifyTtxRequest
+    {
+        public string ReportCode { get; set; }
+        public string TtxName { get; set; }
+        public string TtxContent { get; set; }
+        public List<TtxFieldModel> CurrentFields { get; set; } = new List<TtxFieldModel>();
+        public List<string> UsedFields { get; set; } = new List<string>();
+    }
+
+    public class VerifyTtxResponse
+    {
+        public bool IsUpToDate { get; set; }
+        public string Message { get; set; }
+        public string TtxName { get; set; }
+        public List<TtxFieldModel> ParsedFields { get; set; } = new List<TtxFieldModel>();
+        public List<TtxFieldModel> AddedFields { get; set; } = new List<TtxFieldModel>();
+        public List<string> ChangedFields { get; set; } = new List<string>();
+        public List<string> RemovedUsedFields { get; set; } = new List<string>();
     }
 
     public class RollbackRequest

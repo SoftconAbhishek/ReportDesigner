@@ -1,7 +1,7 @@
 import { Component, HostListener, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { DomSanitizer, SafeHtml, SafeResourceUrl } from '@angular/platform-browser';
 import { ReportApiService } from './services/report-api.service';
 import {
   AuditEntry,
@@ -125,6 +125,7 @@ export class App {
   newSortDir: 'Ascending' | 'Descending' = 'Ascending';
 
   showSelectExpert = false;
+  selectMode: 'record' | 'group' = 'record';
   selectField = '';
   selectOp = '=';
   selectVal = '';
@@ -142,23 +143,125 @@ export class App {
   newParamDefault = '';
 
   showRunningTotalModal = false;
+  showVerifyDbModal = false;
+  verifyDbResult: {
+    IsUpToDate: boolean;
+    Message: string;
+    TtxName: string;
+    ParsedFields: { Name: string; DataType: string; Length: string; IsUsedInReport: boolean }[];
+    AddedFields: { Name: string; DataType: string; Length: string }[];
+    ChangedFields: string[];
+    RemovedUsedFields: string[];
+  } | null = null;
+  verifyDbTtxContent = '';
+  verifyDbRemap: Record<string, string> = {};
+  verifyDbBusy = false;
+  verifyDbError = '';
+
+  // Format Editor -> Format Line modal & Pencil Line Drawing
+  drawLineMode = false;
+  drawingLine: { sec: RdlSectionModel; rect: DOMRect; startXIn: number; startYIn: number; endXIn: number; endYIn: number } | null = null;
+  showFormatLineModal = false;
+  lineEditTarget: RdlTextboxModel | null = null;
+  lineEditStyle = 'Solid';
+  lineEditWidthPt = 0.5;
+  lineEditColor = '#000000';
+  lineEditMoveToBottom = false;
+  lineEditSuppress = false;
+  readonly lineWidthOptions = [
+    { pt: 0.5, label: 'Hairline', px: 1 },
+    { pt: 0.75, label: '0.75 pt', px: 1 },
+    { pt: 1, label: '1 pt', px: 2 },
+    { pt: 1.5, label: '1.5 pt', px: 2 },
+    { pt: 2.25, label: '2.25 pt', px: 3 },
+    { pt: 3, label: '3 pt', px: 4 },
+    { pt: 4.5, label: '4.5 pt', px: 5 },
+    { pt: 6, label: '6 pt', px: 7 }
+  ];
   newRtName = '';
+
+  // Interactive Crystal Object Experts (Picture, Chart, Cross-Tab, Subreport)
+  showChartExpert = false;
+  chartType: 'Bar' | 'Pie' | 'Line' = 'Bar';
+  chartCategoryField = '';
+  chartValueField = '';
+  chartTitle = 'Summary Chart';
+
+  showCrossTabExpert = false;
+  crossTabRowField = '';
+  crossTabColField = '';
+  crossTabSummaryField = '';
+
+  showSubreportExpert = false;
+  subreportCode = '';
+  subreportLinkField = '';
   newRtField = '';
-  newRtSummary: 'Sum' | 'Count' | 'Average' | 'Max' | 'Min' = 'Sum';
+  newRtSummary: 'Sum' | 'Count' | 'DistinctCount' | 'Average' | 'Max' | 'Min' = 'Sum';
   newRtReset: 'Never' | 'Group' | 'Record' = 'Never';
+  rtPickedField = '';
+  rtFieldFilter = '';
+  newRtEvalMode: 'record' | 'field' | 'group' | 'formula' = 'record';
+  newRtEvalField = '';
+  newRtEvalGroup = '';
+  newRtResetMode: 'never' | 'field' | 'group' | 'formula' = 'never';
+  newRtResetField = '';
+  newRtResetGroup = '';
+  rtFormulaHolder: { Formulas: Record<string, string> } = { Formulas: {} };
 
   showX2Modal = false;
   x2Title = '';
   x2FormulaText = '';
   private x2Target: { target: any; key: string } | null = null;
 
+  // Crystal Reports Formula Fields & 3-Pane Formula Workshop
+  showFormulaNameModal = false;
+  newFormulaNameInput = '';
+  showFormulaWorkshop = false;
+  editingFormulaName = '';
+  editingFormulaText = '';
+  formulaSyntaxMode: 'Crystal' | 'Basic' = 'Crystal';
+  showFormulaTrees = true;
+  openFormulaCat = 'Math';
+  openOperatorCat = 'Arithmetic';
+  formulaSyntaxResult: { ok: boolean; message: string } | null = null;
+  formulaSaveErrorPrompt = false;
+  formulaUndoStack: string[] = [];
+  formulaRedoStack: string[] = [];
+  readonly formulaFunctions = [
+    { cat: 'Math', items: ['Abs ({Field})', 'Round ({Field}, 2)', 'Truncate ({Field}, 0)', 'Remainder (x, y)', 'Int ({Field})', 'Ceiling ({Field})', 'Floor ({Field})', 'Sqr ({Field})'] },
+    { cat: 'Summary', items: ['Sum ({Field})', 'Count ({Field})', 'DistinctCount ({Field})', 'Average ({Field})', 'Maximum ({Field})', 'Minimum ({Field})'] },
+    { cat: 'Financial', items: ['PV (rate, nper, pmt)', 'FV (rate, nper, pmt)', 'PMT (rate, nper, pv)'] },
+    { cat: 'Strings', items: ['Trim ({Field})', 'LTrim ({Field})', 'RTrim ({Field})', 'UpperCase ({Field})', 'LowerCase ({Field})', 'ProperCase ({Field})', 'Left ({Field}, 10)', 'Right ({Field}, 10)', 'Mid ({Field}, 1, 5)', 'Len ({Field})', 'InStr ({Field}, "x")', 'Replace ({Field}, "a", "b")'] },
+    { cat: 'Date/Time', items: ['CurrentDate', 'CurrentTime', 'Year ({Field})', 'Month ({Field})', 'Day ({Field})', 'MonthName (Month({Field}))', 'DateAdd ("d", 1, {Field})', 'DateDiff ("d", {D1}, {D2})'] },
+    { cat: 'Date Ranges', items: ['YearToDate', 'MonthToDate', 'LastFullMonth', 'LastFullWeek'] },
+    { cat: 'Arrays', items: ['MakeArray ("A", "B")', 'UBound (arr)'] },
+    { cat: 'Type Conversion', items: ['ToText ({Field}, 2)', 'ToNumber ({Field})', 'ToWords ({Field})', 'CDate ({Field})', 'CStr ({Field})', 'Val ({Field})'] },
+    { cat: 'Programming Shortcuts', items: ['IIF ({Field} > 0, "Yes", "No")', 'Switch (cond1, val1, cond2, val2)', 'Choose (idx, "A", "B")'] },
+    { cat: 'Evaluation Time', items: ['BeforeReadingRecords;', 'WhileReadingRecords;', 'WhilePrintingRecords;', 'EvaluateAfter ({@Formula});'] },
+    { cat: 'Print State', items: ['PageNumber', 'TotalPageCount', 'RecordNumber', 'GroupNumber', 'OnFirstRecord', 'OnLastRecord', 'Previous ({Field})', 'Next ({Field})', 'IsNull ({Field})'] },
+    { cat: 'Document Properties', items: ['ReportTitle', 'FileName', 'PrintDate', 'PrintTime'] }
+  ];
+  readonly formulaOperatorGroups = [
+    { cat: 'Arithmetic', items: ['+', '-', '*', '/', '\\', 'Mod', '^'] },
+    { cat: 'Comparisons', items: ['=', '<>', '<', '<=', '>', '>='] },
+    { cat: 'Strings', items: ['+', '&', 'in', 'like', '[1 to 5]'] },
+    { cat: 'Ranges', items: ['to', '_to_', 'upTo'] },
+    { cat: 'Boolean', items: ['and', 'or', 'xor', 'not'] },
+    { cat: 'Control Structures', items: ['if {Field} = 0 then "" else ToText({Field})', 'select {Field} case 1: "One" default: "Other"'] },
+    { cat: 'Variable Declarations', items: ['Local StringVar s := "";', 'Local NumberVar n := 0;', 'Shared NumberVar g := 0;', 'Global NumberVar tot := 0;'] }
+  ];
+
   explorerGroupOpen = {
     db: true,
     formula: true,
-    param: true,
-    running: true,
-    special: true
+    param: false,
+    running: false,
+    groupName: false,
+    special: false
   };
+  explorerFilter = '';
+  explorerActiveCat: 'db' | 'formula' | 'param' | 'running' | 'group' | 'special' = 'formula';
+  explorerSelected: { kind: 'db' | 'formula' | 'param' | 'running' | 'group' | 'special'; name: string; text?: string } | null = null;
 
   readonly specialFields = [
     { name: 'Print Date', expr: 'PrintDate' },
@@ -187,9 +290,28 @@ export class App {
   wizardGroupSubtotals = true;
   wizardDetailCols: { field: string; label: string; weight: 'narrow' | 'normal' | 'wide' }[] = [];
   wizardTotalFields: string[] = [];
-  wizardActiveZone: 'header' | 'group' | 'detail' | 'total' | 'import' = 'detail';
-  private wizardDragSource: { kind: 'new'; field: string } | { kind: 'reorder'; zone: 'header' | 'detail' | 'total'; index: number } | null = null;
+  wizardActiveZone: 'section' | 'import' = 'section';
+  wizardSections: {
+    secRef?: RdlSectionModel;
+    name: string;
+    kind: string;
+    suppressed: boolean;
+    items: {
+      origName?: string;
+      objectType: string;
+      value: string;
+      label: string;
+      weight: 'narrow' | 'normal' | 'wide';
+      fontWeight?: string;
+      textAlign?: string;
+    }[];
+  }[] = [];
+  wizardSelectedSecIdx = 0;
+  private wizardDragSource: { kind: 'new'; field: string } | { kind: 'reorder'; secIdx: number; index: number } | null = null;
+  private draggingSecIdx: number | null = null;
+  private draggingWizSecIdx: number | null = null;
   wizardImportReportCode = '';
+  wizardImportSameSchemaOnly = true;
   wizardImportDoc = signal<RdlDocumentModel | null>(null);
   wizardImportLoading = false;
 
@@ -467,6 +589,11 @@ export class App {
   @HostListener('document:mousemove', ['$event'])
   onCanvasMouseMove(ev: MouseEvent) {
     const scale = this.pxPerInch * this.zoom;
+    if (this.drawingLine) {
+      const rx = Math.max(0, (ev.clientX - this.drawingLine.rect.left) / scale);
+      this.drawingLine.endXIn = Math.round(rx * 100) / 100;
+      return;
+    }
     if (this.draggingItem) {
       let dx = (ev.clientX - this.dragStartX) / scale;
       let dy = (ev.clientY - this.dragStartY) / scale;
@@ -474,6 +601,14 @@ export class App {
       let rawNextTop = this.origTopIn + dy;
 
       const d = this.doc();
+      if (d) {
+        const ps = d.PageSetup;
+        const pw = parseFloat(ps?.PageWidth || '') || 8.5;
+        const ml = parseFloat(ps?.LeftMargin || '') || 0.25;
+        const mr = parseFloat(ps?.RightMargin || '') || 0.25;
+        const maxPageW = Math.max(2, pw - ml - mr);
+        nextLeft = Math.min(nextLeft, Math.max(0, maxPageW - this.draggingItem.WidthIn));
+      }
       if (d && this.draggingSection && this.selectedItems().length === 1) {
         let curIdx = d.Sections.indexOf(this.draggingSection);
         while (curIdx >= 0 && rawNextTop >= this.draggingSection.HeightIn && curIdx + 1 < d.Sections.length) {
@@ -548,6 +683,11 @@ export class App {
       this.resizingItem.WidthIn = nextW;
       if (this.resizingItem.ObjectType !== 'Line') {
         this.resizingItem.HeightIn = Math.max(0.16, Math.round((this.origHeightIn + dy) * 20) / 20);
+        const parentSec = this.doc()?.Sections.find(s => s.Items.includes(this.resizingItem!));
+        if (parentSec) {
+          const neededH = Math.round((this.resizingItem.TopIn + this.resizingItem.HeightIn + 0.08) * 100) / 100;
+          if (neededH > parentSec.HeightIn) parentSec.HeightIn = neededH;
+        }
       }
       for (const linked of this.linkedColumnItems()) {
         const orig = this.linkedOrigPositions.get(linked.Name);
@@ -561,6 +701,49 @@ export class App {
 
   @HostListener('document:mouseup')
   stopDrag() {
+    if (this.drawingLine) {
+      const dl = this.drawingLine;
+      const d = this.doc();
+      this.drawingLine = null;
+      this.drawLineMode = false;
+      if (d) {
+        this.pushUndoSnapshot();
+        const rawW = Math.abs(dl.endXIn - dl.startXIn);
+        const leftIn = Math.round(Math.min(dl.startXIn, dl.endXIn) * 100) / 100;
+        const widthIn = rawW >= 0.12 ? Math.round(rawW * 100) / 100 : 2.0;
+        const item: RdlTextboxModel = {
+          Name: `Line_${Date.now().toString().slice(-4)}`,
+          ObjectType: 'Line',
+          SectionName: dl.sec.Name,
+          LeftIn: leftIn,
+          TopIn: Math.max(0.02, Math.round(dl.startYIn * 100) / 100),
+          WidthIn: widthIn,
+          HeightIn: 0.02,
+          Value: '',
+          FontFamily: 'Arial',
+          FontSize: '8pt',
+          FontWeight: 'Normal',
+          FontStyle: 'Normal',
+          Color: '#000000',
+          BackgroundColor: 'Transparent',
+          BorderStyle: 'Solid',
+          LineWidthPt: 0.5,
+          TextAlign: 'Left',
+          Hidden: false
+        };
+        dl.sec.Items.push(item);
+        d.Textboxes.push(item);
+        this.selectTextbox(item, dl.sec);
+        this.showToast(`Line drawn (${widthIn.toFixed(2)}" Hairline)`);
+      }
+      return;
+    }
+    if (this.draggingItem && this.draggingSection && this.draggingItem.ObjectType !== 'Line') {
+      const neededH = Math.round((this.draggingItem.TopIn + this.draggingItem.HeightIn + 0.08) * 100) / 100;
+      if (neededH > this.draggingSection.HeightIn) {
+        this.draggingSection.HeightIn = neededH;
+      }
+    }
     this.draggingItem = null;
     this.draggingSection = null;
     this.resizingItem = null;
@@ -577,6 +760,11 @@ export class App {
     const isTextInput = tag === 'TEXTAREA' || (tag === 'INPUT' && (el as HTMLInputElement).type === 'text');
     if (isTextInput) return;
 
+    if (ev.key === 'Escape' && this.drawLineMode) {
+      this.drawLineMode = false;
+      this.drawingLine = null;
+      return;
+    }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); this.undo(); return; }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'y') { ev.preventDefault(); this.redo(); return; }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'c') { ev.preventDefault(); this.copySelected(); return; }
@@ -670,24 +858,38 @@ export class App {
   }
 
   addLine() {
-    const d = this.doc();
-    if (!d) return;
-    this.pushUndoSnapshot();
-    const sec = this.selectedSection() ?? d.Sections[0];
-    if (!sec) return;
-    const item: RdlTextboxModel = {
-      Name: `Line_${Date.now().toString().slice(-3)}`,
-      ObjectType: 'Line' as any,
-      SectionName: sec.Name,
-      LeftIn: 0.15, TopIn: 0.15, WidthIn: 6.8, HeightIn: 0.04,
-      Value: '', FontFamily: 'Arial', FontSize: '9pt', FontWeight: 'Normal', FontStyle: 'Normal',
-      Underline: false, Color: '#0F172A', BackgroundColor: 'Transparent', BorderStyle: 'Solid',
-      TextAlign: 'Left', Hidden: false
-    };
-    sec.Items.push(item);
-    d.Textboxes.push(item);
-    this.selectTextbox(item, sec);
-    this.showToast(`Added Horizontal Line to ${sec.Name}`);
+    this.drawLineMode = !this.drawLineMode;
+    this.drawingLine = null;
+    if (this.drawLineMode) {
+      this.showToast('Pencil Mode: Click and drag in any section to draw a straight line (Esc to cancel)');
+    }
+  }
+
+  onBandMouseDown(sec: RdlSectionModel, ev: MouseEvent) {
+    if (!this.drawLineMode || ev.button !== 0) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    const el = ev.currentTarget as HTMLElement;
+    const rect = el.getBoundingClientRect();
+    const scale = this.pxPerInch * this.zoom;
+    const xIn = Math.max(0, Math.round(((ev.clientX - rect.left) / scale) * 100) / 100);
+    const yIn = Math.max(0.02, Math.round(((ev.clientY - rect.top) / scale) * 100) / 100);
+    this.drawingLine = { sec, rect, startXIn: xIn, startYIn: yIn, endXIn: xIn, endYIn: yIn };
+  }
+
+  getDrawingPreviewLeftPx(): number {
+    if (!this.drawingLine) return 0;
+    return Math.min(this.drawingLine.startXIn, this.drawingLine.endXIn) * this.pxPerInch * this.zoom;
+  }
+
+  getDrawingPreviewTopPx(): number {
+    if (!this.drawingLine) return 0;
+    return this.drawingLine.startYIn * this.pxPerInch * this.zoom;
+  }
+
+  getDrawingPreviewWidthPx(): number {
+    if (!this.drawingLine) return 0;
+    return Math.max(4, Math.abs(this.drawingLine.endXIn - this.drawingLine.startXIn) * this.pxPerInch * this.zoom);
   }
 
   addBox() {
@@ -1158,7 +1360,7 @@ export class App {
 
   friendlyValue(tb: RdlTextboxModel): string {
     const raw = (tb.Value || '').trim();
-    if (!raw) return '(Empty)';
+    if (!raw) return '';
     if (this.showSampleData()) {
       return this.getSampleDataFor(tb);
     }
@@ -1607,9 +1809,10 @@ export class App {
     d.Sorts.splice(idx, 1);
   }
 
-  openSelectExpert() {
+  openSelectExpert(mode: 'record' | 'group' = 'record') {
     const d = this.doc();
     if (!d) return;
+    this.selectMode = mode;
     this.selectField = d.AvailableFields[0] || '';
     this.showSelectExpert = true;
   }
@@ -1619,9 +1822,15 @@ export class App {
     if (!d || !this.selectField) return;
     this.pushUndoSnapshot();
     const clause = `{${this.selectField}} ${this.selectOp} "${this.selectVal}"`;
-    d.SelectionFormula = d.SelectionFormula?.trim()
-      ? `${d.SelectionFormula.trim()} and ${clause}`
-      : clause;
+    if (this.selectMode === 'group') {
+      d.GroupSelectionFormula = d.GroupSelectionFormula?.trim()
+        ? `${d.GroupSelectionFormula.trim()} and ${clause}`
+        : clause;
+    } else {
+      d.SelectionFormula = d.SelectionFormula?.trim()
+        ? `${d.SelectionFormula.trim()} and ${clause}`
+        : clause;
+    }
     this.selectVal = '';
   }
 
@@ -1669,12 +1878,176 @@ export class App {
     this.showToast(`Created Parameter ?${this.newParamName.trim()}`);
   }
 
+  onObjectDoubleClick(tb: RdlTextboxModel) {
+    if (tb.ObjectType === 'Line') {
+      this.openFormatLineModal(tb);
+    } else {
+      this.editingInlineName.set(tb.Name);
+    }
+  }
+
+  openFormatLineModal(tb: RdlTextboxModel) {
+    this.lineEditTarget = tb;
+    this.lineEditStyle = tb.BorderStyle && tb.BorderStyle !== 'None' ? tb.BorderStyle : 'Solid';
+    this.lineEditWidthPt = tb.LineWidthPt ?? 0.5;
+    this.lineEditColor = tb.Color || '#000000';
+    this.lineEditMoveToBottom = !!tb.MoveToBottom;
+    this.lineEditSuppress = !!tb.Hidden;
+    this.showFormatLineModal = true;
+  }
+
+  getLineWidthLabel(pt: number): string {
+    return this.lineWidthOptions.find(o => Math.abs(o.pt - pt) < 0.05)?.label || `${pt} pt`;
+  }
+
+  getLineHeightPx(tb: RdlTextboxModel): number {
+    return Math.max(8, (tb.LineWidthPt ?? 0.5) * 1.33 * this.zoom + 4);
+  }
+
+  getLineBorderTop(tb: RdlTextboxModel): string {
+    const px = Math.max(1, Math.round((tb.LineWidthPt ?? 0.5) * 1.33 * this.zoom));
+    const st = tb.BorderStyle === 'Dashed' ? 'dashed'
+      : tb.BorderStyle === 'Dotted' ? 'dotted'
+      : tb.BorderStyle === 'None' ? 'none' : 'solid';
+    return `${px}px ${st} ${tb.Color || '#000000'}`;
+  }
+
+  saveFormatLine() {
+    if (!this.lineEditTarget) return;
+    this.pushUndoSnapshot();
+    this.lineEditTarget.BorderStyle = this.lineEditStyle;
+    this.lineEditTarget.LineWidthPt = this.lineEditWidthPt;
+    this.lineEditTarget.Color = this.lineEditColor || '#000000';
+    this.lineEditTarget.MoveToBottom = this.lineEditMoveToBottom;
+    this.lineEditTarget.Hidden = this.lineEditSuppress;
+    this.showFormatLineModal = false;
+    this.toast.set(`Updated line (${this.getLineWidthLabel(this.lineEditWidthPt)})`);
+  }
+
+  openVerifyDatabaseModal() {
+    this.verifyDbResult = null;
+    this.verifyDbTtxContent = '';
+    this.verifyDbRemap = {};
+    this.verifyDbError = '';
+    this.showVerifyDbModal = true;
+    this.runVerifyDatabase();
+  }
+
+  onVerifyTtxFileSelected(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.verifyDbTtxContent = String(reader.result || '');
+      this.runVerifyDatabase(file.name, this.verifyDbTtxContent);
+      input.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  runVerifyDatabase(ttxName?: string, ttxContent?: string) {
+    const d = this.doc();
+    if (!d) return;
+    this.verifyDbBusy = true;
+    this.verifyDbError = '';
+    const currentFields = (d.TtxFields && d.TtxFields.length)
+      ? d.TtxFields
+      : this.getExplorerDbFields(d).map(f => ({ Name: f.name, DataType: '', Length: '', IsUsedInReport: true }));
+    const usedFields = this.getUsedReportFields(d);
+
+    this.api.verifyTtx({
+      ReportCode: d.ReportCode,
+      TtxName: ttxName || d.UploadedTtxName || d.DataSetName || '',
+      TtxContent: ttxContent ?? (this.verifyDbTtxContent || undefined),
+      CurrentFields: currentFields,
+      UsedFields: usedFields
+    }).subscribe({
+      next: res => {
+        this.verifyDbResult = res;
+        this.verifyDbRemap = {};
+        for (const rf of res?.RemovedUsedFields || []) {
+          this.verifyDbRemap[rf] = res?.AddedFields?.[0]?.Name || '__REMOVE__';
+        }
+        this.verifyDbBusy = false;
+      },
+      error: (err) => {
+        this.verifyDbBusy = false;
+        this.verifyDbError = err?.error?.error || 'Could not reach the backend Verify Database service. Ensure the 32-bit backend is running.';
+      }
+    });
+  }
+
+  applyVerifyDatabase() {
+    const d = this.doc();
+    const res = this.verifyDbResult;
+    if (!d || !res || !res.ParsedFields?.length) {
+      this.showVerifyDbModal = false;
+      return;
+    }
+    this.pushUndoSnapshot();
+    d.TtxFields = res.ParsedFields;
+    d.AvailableFields = res.ParsedFields.map(f => f.Name);
+    if (this.verifyDbTtxContent) {
+      d.UploadedTtxName = res.TtxName;
+      d.UploadedTtxContent = this.verifyDbTtxContent;
+    }
+    // Remap or remove missing fields on canvas
+    for (const oldF of res.RemovedUsedFields || []) {
+      const target = this.verifyDbRemap[oldF];
+      for (const sec of d.Sections || []) {
+        if (target === '__REMOVE__') {
+          sec.Items = sec.Items.filter(it => !(it.ObjectType === 'Field' && it.Value?.replace(/^\{|\}$/g, '').trim() === oldF));
+        } else if (target) {
+          for (const it of sec.Items) {
+            if (it.ObjectType === 'Field' && it.Value?.replace(/^\{|\}$/g, '').trim() === oldF) {
+              it.Value = `{${target}}`;
+            }
+          }
+        }
+      }
+      if (target && target !== '__REMOVE__') {
+        for (const ff of d.FormulaFields || []) {
+          ff.Text = (ff.Text || '').replace(new RegExp(`\\{${oldF}\\}`, 'gi'), `{${target}}`);
+        }
+      }
+    }
+    d.Textboxes = (d.Sections || []).flatMap(s => s.Items || []);
+    this.doc.set({ ...d });
+    this.showVerifyDbModal = false;
+    this.toast.set(res.IsUpToDate ? 'The database is up to date.' : `Database verified & updated (${res.ParsedFields.length} fields)`);
+  }
+
   openRunningTotalModal() {
     const d = this.doc();
     if (!d) return;
-    this.newRtName = `RTotal_${(d.RunningTotals?.length || 0) + 1}`;
-    this.newRtField = d.AvailableFields[0] || '';
+    this.newRtName = `RTotal${d.RunningTotals?.length || 0}`;
+    this.newRtField = '';
+    this.rtPickedField = this.getExplorerDbFields(d)[0]?.name || '';
+    this.rtFieldFilter = '';
+    this.newRtSummary = 'Sum';
+    this.newRtEvalMode = 'record';
+    this.newRtEvalField = '';
+    this.newRtEvalGroup = d.Groups?.[0]?.FieldName || '';
+    this.newRtResetMode = 'never';
+    this.newRtResetField = '';
+    this.newRtResetGroup = d.Groups?.[0]?.FieldName || '';
+    this.rtFormulaHolder = { Formulas: {} };
     this.showRunningTotalModal = true;
+  }
+
+  assignRtField(target: 'summary' | 'eval' | 'reset', fieldName?: string) {
+    const f = fieldName || this.rtPickedField;
+    if (!f) return;
+    if (target === 'summary') {
+      this.newRtField = f;
+    } else if (target === 'eval') {
+      this.newRtEvalMode = 'field';
+      this.newRtEvalField = f;
+    } else {
+      this.newRtResetMode = 'field';
+      this.newRtResetField = f;
+    }
   }
 
   saveRunningTotal() {
@@ -1682,11 +2055,22 @@ export class App {
     if (!d || !this.newRtName.trim() || !this.newRtField) return;
     this.pushUndoSnapshot();
     d.RunningTotals = d.RunningTotals || [];
+    const resetOn: 'Never' | 'Group' | 'Record' =
+      this.newRtResetMode === 'group' ? 'Group' :
+      this.newRtResetMode === 'never' ? 'Never' : 'Record';
     d.RunningTotals.push({
       Name: this.newRtName.trim(),
       FieldName: this.newRtField,
       SummaryType: this.newRtSummary,
-      ResetOn: this.newRtReset
+      ResetOn: resetOn,
+      ResetGroup: this.newRtResetMode === 'group' ? this.newRtResetGroup : undefined,
+      EvaluateMode: this.newRtEvalMode,
+      EvaluateField: this.newRtEvalMode === 'field' ? this.newRtEvalField : undefined,
+      EvaluateGroup: this.newRtEvalMode === 'group' ? this.newRtEvalGroup : undefined,
+      EvaluateFormula: this.newRtEvalMode === 'formula' ? (this.rtFormulaHolder.Formulas['eval'] || '') : undefined,
+      ResetMode: this.newRtResetMode,
+      ResetField: this.newRtResetMode === 'field' ? this.newRtResetField : undefined,
+      ResetFormula: this.newRtResetMode === 'formula' ? (this.rtFormulaHolder.Formulas['reset'] || '') : undefined
     });
     this.showRunningTotalModal = false;
     this.showToast(`Created Running Total #${this.newRtName.trim()}`);
@@ -1716,31 +2100,144 @@ export class App {
   insertCrystalObject(kind: 'Picture' | 'Chart' | 'CrossTab' | 'Subreport') {
     const d = this.doc();
     if (!d) return;
-    const sec = this.selectedSection() ?? d.Sections.find(s => s.Kind === 'ReportHeader' || s.Kind === 'PageHeader' || s.Kind === 'Detail' || s.Kind === 'Details') ?? d.Sections[0];
+    if (kind === 'Picture') {
+      const inp = document.getElementById('crystalPicInput') as HTMLInputElement | null;
+      if (inp) {
+        inp.value = '';
+        inp.click();
+      }
+      return;
+    }
+    const fields = d.TtxFields?.length ? d.TtxFields.map(t => t.Name) : d.AvailableFields;
+    if (kind === 'Chart') {
+      this.chartType = 'Bar';
+      this.chartCategoryField = fields.find(f => !this.isNumericFieldName(f)) || fields[0] || 'Category';
+      this.chartValueField = fields.find(f => this.isNumericFieldName(f)) || fields[1] || fields[0] || 'Amount';
+      this.chartTitle = `${this.humanizeFieldName(this.chartValueField)} by ${this.humanizeFieldName(this.chartCategoryField)}`;
+      this.showChartExpert = true;
+      return;
+    }
+    if (kind === 'CrossTab') {
+      this.crossTabRowField = fields[0] || 'RowField';
+      this.crossTabColField = fields[1] || fields[0] || 'ColField';
+      this.crossTabSummaryField = fields.find(f => this.isNumericFieldName(f)) || fields[0] || 'Amount';
+      this.showCrossTabExpert = true;
+      return;
+    }
+    if (kind === 'Subreport') {
+      this.subreportCode = this.wizardAvailableImportReports()[0]?.ReportCode || '';
+      this.subreportLinkField = fields[0] || '';
+      this.showSubreportExpert = true;
+      return;
+    }
+  }
+
+  onPictureFileSelected(ev: Event) {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    const d = this.doc();
+    if (!file || !d) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      const sec = this.selectedSection() ?? d.Sections.find(s => !s.Suppressed && (s.Kind === 'ReportHeader' || s.Kind === 'PageHeader')) ?? d.Sections[0];
+      if (!sec) return;
+      this.pushUndoSnapshot();
+      const item: RdlTextboxModel = {
+        Name: `Picture_${Date.now().toString().slice(-3)}`,
+        ObjectType: 'Picture',
+        SectionName: sec.Name,
+        LeftIn: 0.25, TopIn: 0.08, WidthIn: 1.5, HeightIn: 0.75,
+        Value: file.name,
+        ImageDataUrl: dataUrl,
+        FontFamily: 'Segoe UI', FontSize: '9pt', FontWeight: 'Normal', FontStyle: 'Normal',
+        Color: '#0F172A', BackgroundColor: 'Transparent', BorderStyle: 'None', TextAlign: 'Center', Hidden: false
+      };
+      sec.HeightIn = Math.max(sec.HeightIn, Math.round((item.TopIn + item.HeightIn + 0.1) * 100) / 100);
+      sec.Items.push(item);
+      d.Textboxes.push(item);
+      this.selectTextbox(item, sec);
+      this.showToast(`Inserted image "${file.name}" into ${sec.Name}`);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  confirmInsertChart() {
+    const d = this.doc();
+    if (!d) return;
+    const sec = this.selectedSection() ?? d.Sections.find(s => !s.Suppressed && (s.Kind === 'ReportHeader' || s.Kind === 'ReportFooter' || s.Kind === 'PageHeader')) ?? d.Sections[0];
     if (!sec) return;
     this.pushUndoSnapshot();
-    const labels: Record<typeof kind, string> = {
-      Picture: '[Company Logo / Picture]',
-      Chart: '[Bar / Pie Chart Object]',
-      CrossTab: '[Cross-Tab Matrix]',
-      Subreport: '[Embedded Subreport]'
-    };
     const item: RdlTextboxModel = {
-      Name: `${kind}_${Date.now().toString().slice(-3)}`,
-      ObjectType: kind,
+      Name: `Chart_${Date.now().toString().slice(-3)}`,
+      ObjectType: 'Chart',
       SectionName: sec.Name,
-      LeftIn: 0.3, TopIn: 0.08,
-      WidthIn: kind === 'Picture' ? 1.4 : 2.6,
-      HeightIn: kind === 'Picture' ? 0.65 : 0.9,
-      Value: labels[kind],
+      LeftIn: 0.3, TopIn: 0.08, WidthIn: 2.8, HeightIn: 1.15,
+      Value: this.chartTitle || `${this.chartType} Chart`,
+      ChartType: this.chartType,
+      ChartCategoryField: this.chartCategoryField,
+      ChartValueField: this.chartValueField,
       FontFamily: 'Segoe UI', FontSize: '9pt', FontWeight: 'Bold', FontStyle: 'Normal',
-      Color: '#1E3A8A', BackgroundColor: '#EFF6FF', BorderStyle: 'Solid', TextAlign: 'Center', Hidden: false
+      Color: '#1E3A8A', BackgroundColor: '#FFFFFF', BorderStyle: 'Solid', TextAlign: 'Center', Hidden: false
     };
-    sec.HeightIn = Math.max(sec.HeightIn, item.TopIn + item.HeightIn + 0.12);
+    sec.HeightIn = Math.max(sec.HeightIn, Math.round((item.TopIn + item.HeightIn + 0.1) * 100) / 100);
     sec.Items.push(item);
     d.Textboxes.push(item);
     this.selectTextbox(item, sec);
-    this.showToast(`Inserted ${kind} into ${sec.Name}`);
+    this.showChartExpert = false;
+    this.showToast(`Inserted ${this.chartType} Chart into ${sec.Name}`);
+  }
+
+  confirmInsertCrossTab() {
+    const d = this.doc();
+    if (!d) return;
+    const sec = this.selectedSection() ?? d.Sections.find(s => !s.Suppressed && (s.Kind === 'ReportFooter' || s.Kind === 'GroupFooter' || s.Kind === 'ReportHeader')) ?? d.Sections[0];
+    if (!sec) return;
+    this.pushUndoSnapshot();
+    const item: RdlTextboxModel = {
+      Name: `CrossTab_${Date.now().toString().slice(-3)}`,
+      ObjectType: 'CrossTab',
+      SectionName: sec.Name,
+      LeftIn: 0.25, TopIn: 0.08, WidthIn: 3.4, HeightIn: 1.05,
+      Value: `${this.crossTabRowField} × ${this.crossTabColField}`,
+      CrossTabRowField: this.crossTabRowField,
+      CrossTabColField: this.crossTabColField,
+      CrossTabSummaryField: this.crossTabSummaryField,
+      FontFamily: 'Segoe UI', FontSize: '8pt', FontWeight: 'Normal', FontStyle: 'Normal',
+      Color: '#0F172A', BackgroundColor: '#FFFFFF', BorderStyle: 'Solid', TextAlign: 'Left', Hidden: false
+    };
+    sec.HeightIn = Math.max(sec.HeightIn, Math.round((item.TopIn + item.HeightIn + 0.1) * 100) / 100);
+    sec.Items.push(item);
+    d.Textboxes.push(item);
+    this.selectTextbox(item, sec);
+    this.showCrossTabExpert = false;
+    this.showToast(`Inserted Cross-Tab into ${sec.Name}`);
+  }
+
+  confirmInsertSubreport() {
+    const d = this.doc();
+    if (!d) return;
+    const sec = this.selectedSection() ?? d.Sections.find(s => !s.Suppressed && (s.Kind === 'Detail' || s.Kind === 'Details' || s.Kind === 'ReportFooter')) ?? d.Sections[0];
+    if (!sec) return;
+    const rep = this.reports().find(r => r.ReportCode === this.subreportCode);
+    this.pushUndoSnapshot();
+    const item: RdlTextboxModel = {
+      Name: `Subreport_${Date.now().toString().slice(-3)}`,
+      ObjectType: 'Subreport',
+      SectionName: sec.Name,
+      LeftIn: 0.25, TopIn: 0.08, WidthIn: 3.2, HeightIn: 0.65,
+      Value: rep?.ReportName || this.subreportCode || 'Subreport',
+      SubreportCode: this.subreportCode,
+      SubreportLinkField: this.subreportLinkField,
+      FontFamily: 'Segoe UI', FontSize: '9pt', FontWeight: 'Bold', FontStyle: 'Normal',
+      Color: '#0F766E', BackgroundColor: '#F0FDFA', BorderStyle: 'Solid', TextAlign: 'Left', Hidden: false
+    };
+    sec.HeightIn = Math.max(sec.HeightIn, Math.round((item.TopIn + item.HeightIn + 0.1) * 100) / 100);
+    sec.Items.push(item);
+    d.Textboxes.push(item);
+    this.selectTextbox(item, sec);
+    this.showSubreportExpert = false;
+    this.showToast(`Inserted Subreport "${item.Value}" into ${sec.Name}`);
   }
 
   // =========================================================================
@@ -1758,35 +2255,30 @@ export class App {
     const d = this.doc();
     if (!d) return;
     this.wizardFieldFilter = '';
-    this.wizardHeaderFields = [];
-    this.wizardDetailCols = [];
-    this.wizardTotalFields = [];
-    this.wizardGroupField = d.Groups?.[0]?.FieldName || '';
+    this.wizardActiveZone = 'section';
 
-    // Pre-populate from existing report sections if already designed
-    for (const sec of d.Sections) {
-      const low = (sec.Kind + ' ' + sec.Name).toLowerCase();
-      for (const item of sec.Items) {
-        if (item.ObjectType !== 'Field') continue;
-        const m = item.Value.match(/\{([^@}?#\s][^}]*)\}|Fields!([A-Za-z0-9_]+)/);
-        const fname = (m?.[1] || m?.[2] || '').trim();
-        if (!fname) continue;
-        if (low.includes('header') && !low.includes('group')) {
-          if (!this.wizardHeaderFields.includes(fname)) this.wizardHeaderFields.push(fname);
-        } else if (low.includes('detail')) {
-          if (!this.wizardDetailCols.some(c => c.field === fname)) {
-            this.wizardDetailCols.push({
-              field: fname,
-              label: this.humanizeFieldName(fname),
-              weight: item.WidthIn < 0.8 ? 'narrow' : item.WidthIn > 1.8 ? 'wide' : 'normal'
-            });
-          }
-        } else if (low.includes('footer')) {
-          if (!this.wizardTotalFields.includes(fname)) this.wizardTotalFields.push(fname);
-        }
-      }
-    }
+    // Mirror EVERY actual section of the current report 1:1 (including suppressed sections & all Field/Formula/Text items)
+    this.wizardSections = d.Sections.map(sec => ({
+      secRef: sec,
+      name: sec.Name,
+      kind: sec.Kind,
+      suppressed: !!sec.Suppressed,
+      items: sec.Items
+        .filter(it => it.ObjectType !== 'Line')
+        .sort((a, b) => a.TopIn - b.TopIn || a.LeftIn - b.LeftIn)
+        .map(it => ({
+          origName: it.Name,
+          objectType: it.ObjectType || 'Text',
+          value: it.Value || '',
+          label: it.ObjectType === 'Text' ? (it.Value || '') : this.humanizeFieldName((it.Value || it.Name).replace(/[{@}]/g, '')),
+          weight: it.WidthIn < 0.85 ? 'narrow' : it.WidthIn > 1.85 ? 'wide' : 'normal',
+          fontWeight: it.FontWeight,
+          textAlign: it.TextAlign
+        }))
+    }));
 
+    const firstActive = this.wizardSections.findIndex(s => !s.suppressed && s.items.length > 0);
+    this.wizardSelectedSecIdx = firstActive >= 0 ? firstActive : 0;
     this.showLayoutWizard = true;
   }
 
@@ -1867,6 +2359,119 @@ export class App {
     arr.splice(idx, 1);
   }
 
+  secDropInvalidIdx: number | null = null;
+
+  private getSectionBandRank(sec: { Kind?: string; Name?: string; kind?: string; name?: string }): number {
+    const k = (sec.Kind || sec.kind || '').toLowerCase();
+    const n = (sec.Name || sec.name || '').toLowerCase();
+    const numMatch = n.match(/#\s*(\d+)/);
+    const gNum = numMatch ? parseInt(numMatch[1], 10) : 1;
+    if (k === 'reportheader' || n.includes('report header')) return 100;
+    if (k === 'pageheader' || n.includes('page header')) return 200;
+    if (k === 'groupheader' || n.includes('group header')) return 300 + gNum;
+    if (k === 'detail' || n.includes('detail')) return 400;
+    if (k === 'groupfooter' || n.includes('group footer')) return 500 + (99 - gNum);
+    if (k === 'reportfooter' || n.includes('report footer')) return 600;
+    if (k === 'pagefooter' || n.includes('page footer')) return 700;
+    return 400;
+  }
+
+  validateSectionMove(sections: { Kind?: string; Name?: string; kind?: string; name?: string }[], fromIdx: number, toIdx: number): { ok: boolean; reason?: string } {
+    if (fromIdx < 0 || toIdx < 0 || fromIdx >= sections.length || toIdx >= sections.length) {
+      return { ok: false, reason: 'Invalid section index.' };
+    }
+    const copy = [...sections];
+    const [moved] = copy.splice(fromIdx, 1);
+    copy.splice(toIdx, 0, moved);
+
+    for (let i = 0; i < copy.length - 1; i++) {
+      if (this.getSectionBandRank(copy[i]) > this.getSectionBandRank(copy[i + 1])) {
+        const mRank = this.getSectionBandRank(moved);
+        if (mRank === 100) return { ok: false, reason: 'Blocked: Report Header must stay at the top of the report.' };
+        if (mRank === 200) return { ok: false, reason: 'Blocked: Page Header must stay below Report Header and above Group/Details.' };
+        if (mRank >= 300 && mRank < 400) return { ok: false, reason: 'Blocked: Group Header must stay above Details and follow group nesting order.' };
+        if (mRank === 400) return { ok: false, reason: 'Blocked: Details must stay between Headers and Footers.' };
+        if (mRank >= 500 && mRank < 600) return { ok: false, reason: 'Blocked: Group Footer must stay below Details and above Report/Page Footer.' };
+        if (mRank === 600) return { ok: false, reason: 'Blocked: Report Footer must stay below Details/Group Footers and above Page Footer.' };
+        if (mRank === 700) return { ok: false, reason: 'Blocked: Page Footer must stay at the bottom of the report.' };
+        return { ok: false, reason: 'Blocked: Invalid Crystal Reports section order.' };
+      }
+    }
+    return { ok: true };
+  }
+
+  onSectionDragStart(idx: number, ev: DragEvent) {
+    this.draggingSecIdx = idx;
+    this.secDropInvalidIdx = null;
+    if (ev.dataTransfer) {
+      ev.dataTransfer.setData('text/plain', String(idx));
+      ev.dataTransfer.effectAllowed = 'move';
+    }
+  }
+
+  onSectionDragOver(targetIdx: number, ev: DragEvent) {
+    ev.preventDefault();
+    const d = this.doc();
+    if (!d || this.draggingSecIdx === null || this.draggingSecIdx === targetIdx) {
+      this.secDropInvalidIdx = null;
+      return;
+    }
+    const check = this.validateSectionMove(d.Sections, this.draggingSecIdx, targetIdx);
+    this.secDropInvalidIdx = check.ok ? null : targetIdx;
+    if (ev.dataTransfer) {
+      ev.dataTransfer.dropEffect = check.ok ? 'move' : 'none';
+    }
+  }
+
+  onSectionDragEnd() {
+    this.draggingSecIdx = null;
+    this.secDropInvalidIdx = null;
+  }
+
+  onSectionDrop(targetIdx: number, ev: DragEvent) {
+    ev.preventDefault();
+    const d = this.doc();
+    const fromIdx = this.draggingSecIdx;
+    this.draggingSecIdx = null;
+    this.secDropInvalidIdx = null;
+    if (!d || fromIdx === null || fromIdx === targetIdx) return;
+
+    const check = this.validateSectionMove(d.Sections, fromIdx, targetIdx);
+    if (!check.ok) {
+      this.showToast(check.reason || 'Cannot move section here.');
+      return;
+    }
+
+    this.pushUndoSnapshot();
+    const [moved] = d.Sections.splice(fromIdx, 1);
+    d.Sections.splice(targetIdx, 0, moved);
+    this.showToast(`Moved section "${moved.Name}"`);
+  }
+
+  onWizardSecDragStart(idx: number, ev: DragEvent) {
+    this.draggingWizSecIdx = idx;
+    if (ev.dataTransfer) {
+      ev.dataTransfer.setData('text/plain', String(idx));
+      ev.dataTransfer.effectAllowed = 'move';
+    }
+  }
+
+  onWizardSecDrop(targetIdx: number, ev: DragEvent) {
+    ev.preventDefault();
+    const fromIdx = this.draggingWizSecIdx;
+    this.draggingWizSecIdx = null;
+    if (fromIdx === null || fromIdx === targetIdx) return;
+
+    const check = this.validateSectionMove(this.wizardSections, fromIdx, targetIdx);
+    if (!check.ok) {
+      this.showToast(check.reason || 'Cannot move section here.');
+      return;
+    }
+    const [moved] = this.wizardSections.splice(fromIdx, 1);
+    this.wizardSections.splice(targetIdx, 0, moved);
+    this.wizardSelectedSecIdx = targetIdx;
+  }
+
   onWizardDragStartNew(field: string, ev: DragEvent) {
     this.wizardDragSource = { kind: 'new', field };
     if (ev.dataTransfer) {
@@ -1875,56 +2480,111 @@ export class App {
     }
   }
 
-  onWizardDragStartChip(zone: 'header' | 'detail' | 'total', index: number, ev: DragEvent) {
+  addFieldToWizardSection(field: string, secIdx = this.wizardSelectedSecIdx) {
+    const ws = this.wizardSections[secIdx];
+    const d = this.doc();
+    if (!ws || !d) return;
+    const isRpt = d.ReportFormat === 'RPT';
+    const isNum = this.isNumericFieldName(field);
+    ws.items.push({
+      objectType: 'Field',
+      value: isRpt ? `{${field}}` : `=Fields!${field}.Value`,
+      label: this.humanizeFieldName(field),
+      weight: isNum ? 'normal' : /name|desc|addr/i.test(field) ? 'wide' : 'normal',
+      fontWeight: 'Normal',
+      textAlign: isNum ? 'Right' : 'Left'
+    });
+  }
+
+  onWizardDragStartChip(secIdx: number, index: number, ev: DragEvent) {
     ev.stopPropagation();
-    this.wizardDragSource = { kind: 'reorder', zone, index };
+    this.wizardDragSource = { kind: 'reorder', secIdx, index };
     if (ev.dataTransfer) {
       ev.dataTransfer.setData('text/plain', String(index));
       ev.dataTransfer.effectAllowed = 'move';
     }
   }
 
-  onWizardDropZone(zone: 'header' | 'group' | 'detail' | 'total', ev: DragEvent) {
+  onWizardDropSection(secIdx: number, ev: DragEvent) {
     ev.preventDefault();
     const src = this.wizardDragSource;
     this.wizardDragSource = null;
     if (!src) return;
+    const ws = this.wizardSections[secIdx];
+    if (!ws) return;
     if (src.kind === 'new') {
-      this.addToWizardZone(src.field, zone);
-    } else if (src.kind === 'reorder' && src.zone === zone) {
-      const arr: any[] = zone === 'header' ? this.wizardHeaderFields : zone === 'detail' ? this.wizardDetailCols : this.wizardTotalFields;
-      if (src.index >= 0 && src.index < arr.length) {
-        const [item] = arr.splice(src.index, 1);
-        arr.push(item);
+      this.addFieldToWizardSection(src.field, secIdx);
+    } else if (src.kind === 'reorder' && src.secIdx === secIdx) {
+      if (src.index >= 0 && src.index < ws.items.length) {
+        const [item] = ws.items.splice(src.index, 1);
+        ws.items.push(item);
       }
     }
   }
 
-  onWizardDropOnChip(zone: 'header' | 'detail' | 'total', targetIndex: number, ev: DragEvent) {
+  onWizardDropOnSecChip(secIdx: number, targetIndex: number, ev: DragEvent) {
     ev.preventDefault();
     ev.stopPropagation();
     const src = this.wizardDragSource;
     this.wizardDragSource = null;
     if (!src) return;
-    const arr: any[] = zone === 'header' ? this.wizardHeaderFields : zone === 'detail' ? this.wizardDetailCols : this.wizardTotalFields;
-    if (src.kind === 'reorder' && src.zone === zone) {
+    const ws = this.wizardSections[secIdx];
+    if (!ws) return;
+    if (src.kind === 'reorder' && src.secIdx === secIdx) {
       if (src.index === targetIndex) return;
-      const [item] = arr.splice(src.index, 1);
-      arr.splice(targetIndex, 0, item);
+      const [item] = ws.items.splice(src.index, 1);
+      ws.items.splice(targetIndex, 0, item);
     } else if (src.kind === 'new') {
-      if (zone === 'header' && !this.wizardHeaderFields.includes(src.field)) {
-        this.wizardHeaderFields.splice(targetIndex, 0, src.field);
-      } else if (zone === 'detail' && !this.wizardDetailCols.some(c => c.field === src.field)) {
-        this.wizardDetailCols.splice(targetIndex, 0, { field: src.field, label: this.humanizeFieldName(src.field), weight: 'normal' });
-      } else if (zone === 'total' && !this.wizardTotalFields.includes(src.field)) {
-        this.wizardTotalFields.splice(targetIndex, 0, src.field);
-      }
+      const d = this.doc();
+      const isRpt = d?.ReportFormat === 'RPT';
+      const isNum = this.isNumericFieldName(src.field);
+      ws.items.splice(targetIndex, 0, {
+        objectType: 'Field',
+        value: isRpt ? `{${src.field}}` : `=Fields!${src.field}.Value`,
+        label: this.humanizeFieldName(src.field),
+        weight: isNum ? 'normal' : /name|desc|addr/i.test(src.field) ? 'wide' : 'normal',
+        fontWeight: 'Normal',
+        textAlign: isNum ? 'Right' : 'Left'
+      });
     }
   }
 
   wizardAvailableImportReports(): ReportSummary[] {
     const cur = this.doc()?.ReportCode;
-    return this.reports().filter(r => !r.IsMissingFile && r.ReportCode !== cur).slice(0, 120);
+    const curMeta = this.reports().find(r => r.ReportCode === cur);
+    const all = this.reports().filter(r => !r.IsMissingFile && r.ReportCode !== cur);
+    const sameTtx = (r: ReportSummary) => Boolean(curMeta?.TtxName && r.TtxName && r.TtxName.toLowerCase() === curMeta.TtxName.toLowerCase());
+    const sameMod = (r: ReportSummary) => Boolean(curMeta?.ModuleName && r.ModuleName && r.ModuleName.toLowerCase() === curMeta.ModuleName.toLowerCase());
+
+    if (this.wizardImportSameSchemaOnly && curMeta && (curMeta.TtxName || curMeta.ModuleName)) {
+      const matched = all.filter(r => sameTtx(r) || sameMod(r));
+      if (matched.length > 0) {
+        return matched.sort((a, b) => (sameTtx(b) ? 1 : 0) - (sameTtx(a) ? 1 : 0)).slice(0, 120);
+      }
+    }
+    return all
+      .sort((a, b) => ((sameTtx(b) ? 2 : sameMod(b) ? 1 : 0) - (sameTtx(a) ? 2 : sameMod(a) ? 1 : 0)))
+      .slice(0, 120);
+  }
+
+  getImportSectionCompat(sec: RdlSectionModel): { total: number; incompatible: string[] } {
+    const d = this.doc();
+    if (!d) return { total: 0, incompatible: [] };
+    const valid = new Set(
+      (d.TtxFields?.length ? d.TtxFields.map(t => t.Name) : d.AvailableFields).map(x => x.toLowerCase())
+    );
+    const incompatible: string[] = [];
+    let total = 0;
+    for (const it of sec.Items) {
+      if (it.ObjectType !== 'Field') continue;
+      total++;
+      let raw = (it.Value || '').replace(/^=Fields!/i, '').replace(/\.Value$/i, '').replace(/[{@}]/g, '').trim();
+      if (raw.includes('.')) raw = raw.split('.').pop() || raw;
+      if (raw && !valid.has(raw.toLowerCase()) && !incompatible.includes(raw)) {
+        incompatible.push(raw);
+      }
+    }
+    return { total, incompatible };
   }
 
   loadWizardImportReport() {
@@ -1986,249 +2646,72 @@ export class App {
     if (!d) return;
     this.pushUndoSnapshot();
 
-    const isRpt = d.ReportFormat === 'RPT';
     const pageW = d.PageSetup.Orientation === 'Landscape' ? 10.2 : 7.6;
     const leftMargin = 0.15;
     const usableW = pageW - leftMargin * 2;
     const gap = Math.max(0.03, Number(this.smartGapIn) || 0.08);
-    const makeVal = (f: string) => (isRpt ? `{${f}}` : `=Fields!${f}.Value`);
     let uid = 1;
     const mkId = (prefix: string) => `${prefix}_W_${Date.now().toString().slice(-3)}_${uid++}`;
 
-    const findOrCreateSec = (kindMatch: string[], defaultName: string, kindVal: string): RdlSectionModel => {
-      let s = d.Sections.find(x => !x.Suppressed && kindMatch.some(k => (x.Kind + ' ' + x.Name).toLowerCase().includes(k)));
-      if (!s) {
-        s = { Name: defaultName, Kind: kindVal, HeightIn: 0.4, Suppressed: false, FreeFormPlacement: true, BackgroundColor: 'Transparent', Items: [] };
-        d.Sections.push(s);
-      }
-      return s;
-    };
+    const reorderedSections: RdlSectionModel[] = [];
+    for (let si = 0; si < this.wizardSections.length; si++) {
+      const ws = this.wizardSections[si];
+      const sec = ws.secRef ?? d.Sections[si];
+      if (!sec) continue;
+      reorderedSections.push(sec);
+      sec.Suppressed = ws.suppressed;
+      const existingLines = this.wizardAddDividers ? sec.Items.filter(it => it.ObjectType === 'Line') : [];
+      const oldByName = new Map(sec.Items.map(it => [it.Name, it]));
 
-    const pageHdr = findOrCreateSec(['pageheader', 'page header'], 'Page Header', 'PageHeader');
-    const detailSec = findOrCreateSec(['detail'], 'Details', 'Detail');
-    const rptFooter = findOrCreateSec(['reportfooter', 'report footer', 'pagefooter', 'page footer'], 'Report Footer', 'ReportFooter');
-    const pageFooter = d.Sections.find(x => (x.Kind + ' ' + x.Name).toLowerCase().includes('page footer')) ?? rptFooter;
+      const newItems: RdlTextboxModel[] = [];
+      if (ws.items.length > 0) {
+        const weights = ws.items.map(c => c.weight === 'narrow' ? 0.65 : c.weight === 'wide' ? 1.85 : 1.15);
+        const totalWeight = weights.reduce((a, b) => a + b, 0);
+        const totalGap = gap * Math.max(0, ws.items.length - 1);
+        const availW = Math.max(2, usableW - totalGap);
 
-    // 1. Rebuild Page Header
-    pageHdr.Items = [];
-    let hdrY = 0.08;
-    const titleField = this.wizardHeaderFields.find(f => /company|title/i.test(f));
-    const otherHdrFields = this.wizardHeaderFields.filter(f => f !== titleField);
+        let curX = leftMargin;
+        const rowTop = existingLines.some(l => l.TopIn < 0.08) ? 0.07 : 0.05;
+        for (let i = 0; i < ws.items.length; i++) {
+          const wi = ws.items[i];
+          const w = this.wizardAutoFitWidth
+            ? Math.round((availW * (weights[i] / totalWeight)) * 100) / 100
+            : Math.round(weights[i] * 1.15 * 100) / 100;
+          const prev = wi.origName ? oldByName.get(wi.origName) : undefined;
+          const isNum = this.isNumericFieldName(wi.value);
 
-    if (titleField || this.wizardHeaderStyle !== 'compact') {
-      const titleText = titleField ? makeVal(titleField) : d.ReportName;
-      pageHdr.Items.push({
-        Name: mkId('Title'),
-        ObjectType: titleField ? 'Field' : 'Text',
-        SectionName: pageHdr.Name,
-        LeftIn: leftMargin,
-        TopIn: hdrY,
-        WidthIn: usableW,
-        HeightIn: 0.28,
-        Value: titleText,
-        FontFamily: 'Arial',
-        FontSize: '14pt',
-        FontWeight: 'Bold',
-        FontStyle: 'Normal',
-        Color: '#0F172A',
-        BackgroundColor: 'Transparent',
-        BorderStyle: 'None',
-        TextAlign: this.wizardHeaderStyle === 'centered' ? 'Center' : 'Left',
-        Hidden: false
-      });
-      hdrY += 0.32;
-    }
-
-    // Arrange remaining header fields in a clean 2-column grid
-    const colW = Math.round(((usableW - gap) / 2) * 100) / 100;
-    for (let i = 0; i < otherHdrFields.length; i++) {
-      const f = otherHdrFields[i];
-      const colIdx = i % 2;
-      const rowIdx = Math.floor(i / 2);
-      const x = Math.round((leftMargin + colIdx * (colW + gap)) * 100) / 100;
-      const y = Math.round((hdrY + rowIdx * 0.24) * 100) / 100;
-      pageHdr.Items.push({
-        Name: mkId('HdrFld'),
-        ObjectType: 'Field',
-        SectionName: pageHdr.Name,
-        LeftIn: x,
-        TopIn: y,
-        WidthIn: colW,
-        HeightIn: 0.21,
-        Value: makeVal(f),
-        FontFamily: 'Arial',
-        FontSize: '9pt',
-        FontWeight: 'Normal',
-        FontStyle: 'Normal',
-        Color: '#1E293B',
-        BackgroundColor: 'Transparent',
-        BorderStyle: 'None',
-        TextAlign: colIdx === 1 ? 'Right' : 'Left',
-        Hidden: false
-      });
-    }
-    if (otherHdrFields.length > 0) {
-      hdrY += Math.ceil(otherHdrFields.length / 2) * 0.24 + 0.08;
-    }
-
-    // 2. Group Header / Footer if selected
-    d.Groups = d.Groups || [];
-    if (this.wizardGroupField) {
-      d.Groups = [{
-        GroupNumber: 1,
-        FieldName: this.wizardGroupField,
-        SortDirection: this.wizardGroupDir,
-        RepeatGroupHeader: true,
-        KeepTogether: true
-      }];
-      let grpHdr = d.Sections.find(s => s.Kind === 'GroupHeader');
-      if (!grpHdr) {
-        grpHdr = { Name: `Group Header #1 (${this.wizardGroupField})`, Kind: 'GroupHeader', HeightIn: 0.32, Suppressed: false, Items: [] };
-        const dIdx = d.Sections.indexOf(detailSec);
-        d.Sections.splice(Math.max(0, dIdx), 0, grpHdr);
-      }
-      grpHdr.Items = [{
-        Name: mkId('GrpTitle'),
-        ObjectType: 'Field',
-        SectionName: grpHdr.Name,
-        LeftIn: leftMargin,
-        TopIn: 0.05,
-        WidthIn: Math.min(4.0, usableW),
-        HeightIn: 0.22,
-        Value: makeVal(this.wizardGroupField),
-        FontFamily: 'Arial',
-        FontSize: '10pt',
-        FontWeight: 'Bold',
-        FontStyle: 'Normal',
-        Color: '#1E3A8A',
-        BackgroundColor: '#EFF6FF',
-        BorderStyle: 'None',
-        TextAlign: 'Left',
-        Hidden: false
-      }];
-      grpHdr.HeightIn = 0.32;
-    }
-
-    // 3. Details Columns + Perfectly Aligned Column Headers
-    detailSec.Items = [];
-    const cols = this.wizardDetailCols;
-    if (cols.length > 0) {
-      const weights = cols.map(c => c.weight === 'narrow' ? 0.65 : c.weight === 'wide' ? 1.85 : 1.15);
-      const totalWeight = weights.reduce((a, b) => a + b, 0);
-      const totalGap = gap * Math.max(0, cols.length - 1);
-      const availForCols = Math.max(2, usableW - totalGap);
-
-      if (this.wizardAddDividers) {
-        pageHdr.Items.push({
-          Name: mkId('HdrTopLine'), ObjectType: 'Line', SectionName: pageHdr.Name,
-          LeftIn: leftMargin, TopIn: hdrY, WidthIn: usableW, HeightIn: 0.02,
-          Value: '', FontFamily: 'Arial', FontSize: '9pt', FontWeight: 'Normal', FontStyle: 'Normal',
-          Color: '#0F172A', BackgroundColor: 'Transparent', BorderStyle: 'Solid', TextAlign: 'Left', Hidden: false
-        });
-        hdrY += 0.05;
-      }
-
-      let curX = leftMargin;
-      for (let i = 0; i < cols.length; i++) {
-        const col = cols[i];
-        const w = this.wizardAutoFitWidth
-          ? Math.round((availForCols * (weights[i] / totalWeight)) * 100) / 100
-          : Math.round(weights[i] * 1.1 * 100) / 100;
-        const isNum = this.isNumericFieldName(col.field);
-
-        if (this.wizardAddHeaderLabels) {
-          pageHdr.Items.push({
-            Name: mkId('ColHdr'), ObjectType: 'Text', SectionName: pageHdr.Name,
-            LeftIn: curX, TopIn: hdrY, WidthIn: w, HeightIn: 0.22,
-            Value: col.label,
-            FontFamily: 'Arial', FontSize: '9pt', FontWeight: 'Bold', FontStyle: 'Normal',
-            Color: '#0F172A', BackgroundColor: 'Transparent', BorderStyle: 'None',
-            TextAlign: isNum ? 'Right' : 'Left', Hidden: false
+          newItems.push({
+            Name: prev?.Name || mkId(wi.objectType === 'Text' ? 'Txt' : 'Fld'),
+            ObjectType: (wi.objectType as any) || 'Text',
+            SectionName: sec.Name,
+            LeftIn: curX,
+            TopIn: rowTop,
+            WidthIn: w,
+            HeightIn: prev?.HeightIn || 0.22,
+            Value: wi.objectType === 'Text' ? wi.label : wi.value,
+            FontFamily: prev?.FontFamily || 'Arial',
+            FontSize: prev?.FontSize || '9pt',
+            FontWeight: wi.fontWeight || prev?.FontWeight || (sec.Kind.includes('Header') || sec.Kind.includes('Footer') ? 'Bold' : 'Normal'),
+            FontStyle: prev?.FontStyle || 'Normal',
+            Underline: prev?.Underline || false,
+            Color: prev?.Color || '#0F172A',
+            BackgroundColor: prev?.BackgroundColor || 'Transparent',
+            BorderStyle: prev?.BorderStyle || 'None',
+            TextAlign: wi.textAlign || prev?.TextAlign || (isNum ? 'Right' : 'Left'),
+            Hidden: false
           });
+          curX = Math.round((curX + w + gap) * 100) / 100;
         }
-
-        detailSec.Items.push({
-          Name: mkId('ColVal'), ObjectType: 'Field', SectionName: detailSec.Name,
-          LeftIn: curX, TopIn: 0.05, WidthIn: w, HeightIn: 0.22,
-          Value: makeVal(col.field),
-          FontFamily: 'Arial', FontSize: '9pt', FontWeight: 'Normal', FontStyle: 'Normal',
-          Color: '#0F172A', BackgroundColor: 'Transparent', BorderStyle: 'None',
-          TextAlign: isNum ? 'Right' : 'Left',
-          FormatType: isNum ? 'Number' : 'General',
-          DecimalPlaces: isNum ? 2 : 0,
-          Hidden: false
-        });
-
-        // If this field is also in Totals, place its Sum() at the exact same X and Width in Report Footer!
-        if (this.wizardTotalFields.includes(col.field)) {
-          if (rptFooter.Items.length === 0) {
-            if (this.wizardAddDividers) {
-              rptFooter.Items.push({
-                Name: mkId('TotLine'), ObjectType: 'Line', SectionName: rptFooter.Name,
-                LeftIn: leftMargin, TopIn: 0.04, WidthIn: usableW, HeightIn: 0.02,
-                Value: '', FontFamily: 'Arial', FontSize: '9pt', FontWeight: 'Normal', FontStyle: 'Normal',
-                Color: '#0F172A', BackgroundColor: 'Transparent', BorderStyle: 'Solid', TextAlign: 'Left', Hidden: false
-              });
-            }
-            rptFooter.Items.push({
-              Name: mkId('TotLbl'), ObjectType: 'Text', SectionName: rptFooter.Name,
-              LeftIn: leftMargin, TopIn: 0.1, WidthIn: 1.1, HeightIn: 0.22,
-              Value: 'TOTAL :',
-              FontFamily: 'Arial', FontSize: '9pt', FontWeight: 'Bold', FontStyle: 'Normal',
-              Color: '#0F172A', BackgroundColor: 'Transparent', BorderStyle: 'None', TextAlign: 'Left', Hidden: false
-            });
-          }
-          rptFooter.Items.push({
-            Name: mkId('TotVal'), ObjectType: 'Formula', SectionName: rptFooter.Name,
-            LeftIn: curX, TopIn: 0.1, WidthIn: w, HeightIn: 0.22,
-            Value: isRpt ? `Sum({${col.field}})` : `=Sum(Fields!${col.field}.Value)`,
-            FontFamily: 'Arial', FontSize: '9pt', FontWeight: 'Bold', FontStyle: 'Normal',
-            Color: '#0F172A', BackgroundColor: 'Transparent', BorderStyle: 'None', TextAlign: 'Right', Hidden: false
-          });
-        }
-
-        curX = Math.round((curX + w + gap) * 100) / 100;
+        sec.HeightIn = Math.max(0.32, Math.round((rowTop + 0.28) * 100) / 100);
       }
 
-      if (this.wizardAddHeaderLabels) hdrY += 0.24;
-      if (this.wizardAddDividers) {
-        pageHdr.Items.push({
-          Name: mkId('HdrBotLine'), ObjectType: 'Line', SectionName: pageHdr.Name,
-          LeftIn: leftMargin, TopIn: hdrY, WidthIn: usableW, HeightIn: 0.02,
-          Value: '', FontFamily: 'Arial', FontSize: '9pt', FontWeight: 'Normal', FontStyle: 'Normal',
-          Color: '#0F172A', BackgroundColor: 'Transparent', BorderStyle: 'Solid', TextAlign: 'Left', Hidden: false
-        });
-        hdrY += 0.06;
-      }
+      sec.Items = [...existingLines, ...newItems];
     }
 
-    pageHdr.HeightIn = Math.max(0.35, Math.round((hdrY + 0.04) * 100) / 100);
-    detailSec.HeightIn = 0.32;
-
-    if (this.wizardIncludeSignature) {
-      rptFooter.Items.push({
-        Name: mkId('AuthSig'), ObjectType: 'Text', SectionName: rptFooter.Name,
-        LeftIn: Math.round((leftMargin + usableW - 1.8) * 100) / 100, TopIn: 0.42, WidthIn: 1.8, HeightIn: 0.22,
-        Value: 'Authorised Signatory',
-        FontFamily: 'Arial', FontSize: '9pt', FontWeight: 'Bold', FontStyle: 'Normal',
-        Color: '#334155', BackgroundColor: 'Transparent', BorderStyle: 'None', TextAlign: 'Right', Hidden: false
-      });
-      rptFooter.HeightIn = Math.max(0.7, rptFooter.HeightIn);
-    }
-
-    if (this.wizardIncludePageNumbers && pageFooter) {
-      pageFooter.Items.push({
-        Name: mkId('PgNum'), ObjectType: 'Formula', SectionName: pageFooter.Name,
-        LeftIn: Math.round((leftMargin + usableW - 1.5) * 100) / 100, TopIn: 0.08, WidthIn: 1.5, HeightIn: 0.22,
-        Value: isRpt ? 'Page N of M' : '="Page " & Globals!PageNumber & " of " & Globals!TotalPages',
-        FontFamily: 'Arial', FontSize: '8pt', FontWeight: 'Normal', FontStyle: 'Italic',
-        Color: '#475569', BackgroundColor: 'Transparent', BorderStyle: 'None', TextAlign: 'Right', Hidden: false
-      });
-    }
-
+    if (reorderedSections.length > 0) d.Sections = reorderedSections;
     d.Textboxes = d.Sections.flatMap(s => s.Items);
     this.showLayoutWizard = false;
-    this.showToast(`Applied Smart Layout (${cols.length} aligned columns, ${gap}" gap)`);
+    this.showToast(`Applied layout across ${this.wizardSections.length} sections (${gap}" gap)`);
   }
 
   autoAlignReport() {
@@ -2236,14 +2719,105 @@ export class App {
     if (!d) return;
     this.pushUndoSnapshot();
 
-    const maxPageW = d.PageSetup.Orientation === 'Landscape' ? 10.2 : 7.6;
     const leftMargin = 0.15;
-    const gap = Math.max(0.03, Number(this.smartGapIn) || 0.08);
+    const gap = Math.max(0.04, Number(this.smartGapIn) || 0.08);
     let fixedCount = 0;
 
-    // 1. Tidy horizontal overlaps & spacing per row inside every active section
+    // 1. Align Column Header <-> Details 1:1 first so both share exact non-overlapping column slots
+    const detailSecs = d.Sections.filter(s => !s.Suppressed && (s.Kind === 'Detail' || s.Kind === 'Details') && s.Items.some(i => i.ObjectType !== 'Line'));
+    const hdrSecs = d.Sections.filter(s => !s.Suppressed && (s.Kind === 'PageHeader' || s.Name.toLowerCase().includes('page header')) && s.Items.filter(i => i.ObjectType !== 'Line').length >= 2);
+    const colHdrSec = hdrSecs.length > 0 ? hdrSecs[hdrSecs.length - 1] : null;
+    const primaryDetailSec = detailSecs.length > 0 ? detailSecs[0] : null;
+
+    let alignedTableRight = d.PageSetup.Orientation === 'Landscape' ? 10.2 : 7.6;
+
+    if (colHdrSec && primaryDetailSec) {
+      const hdrCols = colHdrSec.Items.filter(i => i.ObjectType !== 'Line' && !i.Hidden).sort((a, b) => a.LeftIn - b.LeftIn);
+      const detCols = primaryDetailSec.Items.filter(i => i.ObjectType !== 'Line' && !i.Hidden).sort((a, b) => a.LeftIn - b.LeftIn);
+
+      if (hdrCols.length > 0 && detCols.length > 0) {
+        let curX = leftMargin;
+        const hdrTop = Math.max(0.05, Math.round((hdrCols[0].TopIn || 0.06) * 20) / 20);
+        const detTop = Math.max(0.04, Math.round((detCols[0].TopIn || 0.05) * 20) / 20);
+        const usedDet = new Set<RdlTextboxModel>();
+
+        const normTokens = (s: string): string[] =>
+          this.humanizeFieldName((s || '').replace(/[{@}]/g, ''))
+            .toLowerCase()
+            .replace(/\bamt\b/g, 'amount')
+            .replace(/\bdisc\b/g, 'discount')
+            .replace(/\bret\b/g, 'return')
+            .replace(/\bcom(\d*)\b/g, 'comm$1')
+            .replace(/\bded\b/g, 'deduction')
+            .split(/[^a-z0-9]+/)
+            .filter(t => t.length >= 2 && !['agc', 'rpt', 'fo', 'txt', 'fld'].includes(t));
+
+        // Pair each Header label to its best matching Detail field (by keyword + horizontal proximity)
+        const pairs: { h: RdlTextboxModel; det: RdlTextboxModel | null }[] = [];
+        for (const h of hdrCols) {
+          const hToks = normTokens(h.Value);
+          const hCenter = h.LeftIn + h.WidthIn / 2;
+          let bestDet: RdlTextboxModel | null = null;
+          let bestScore = -1e9;
+          for (const det of detCols) {
+            if (usedDet.has(det)) continue;
+            const dToks = normTokens(det.Value);
+            let overlap = 0;
+            for (const ht of hToks) {
+              if (dToks.some(dt => dt === ht || dt.startsWith(ht) || ht.startsWith(dt))) overlap += 10;
+            }
+            const dist = Math.abs((det.LeftIn + det.WidthIn / 2) - hCenter);
+            const score = overlap - dist * 1.5;
+            if (score > bestScore) {
+              bestScore = score;
+              bestDet = det;
+            }
+          }
+          if (bestDet) usedDet.add(bestDet);
+          pairs.push({ h, det: bestDet });
+        }
+
+        for (const p of pairs) {
+          const colW = Math.max(0.58, Math.round(Math.max(p.h.WidthIn, p.det?.WidthIn || 0.58) * 100) / 100);
+          const isNum = this.isNumericFieldName((p.det?.Value || '') + ' ' + p.h.Value);
+          p.h.LeftIn = curX;
+          p.h.TopIn = hdrTop;
+          p.h.WidthIn = colW;
+          if (isNum) p.h.TextAlign = 'Right';
+          fixedCount++;
+
+          if (p.det) {
+            p.det.LeftIn = curX;
+            p.det.TopIn = detTop;
+            p.det.WidthIn = colW;
+            if (isNum) p.det.TextAlign = 'Right';
+            fixedCount++;
+          }
+          curX = Math.round((curX + colW + gap) * 100) / 100;
+        }
+
+        // Place any unmatched Detail fields cleanly on a second sub-row or trailing without overlapping
+        const unmatched = detCols.filter(det => !usedDet.has(det));
+        if (unmatched.length > 0) {
+          let subX = leftMargin;
+          const subTop = Math.round((detTop + 0.24) * 100) / 100;
+          for (const u of unmatched) {
+            u.LeftIn = subX;
+            u.TopIn = subTop;
+            u.WidthIn = Math.max(0.6, u.WidthIn);
+            subX = Math.round((subX + u.WidthIn + gap) * 100) / 100;
+            fixedCount++;
+          }
+          primaryDetailSec.HeightIn = Math.max(primaryDetailSec.HeightIn, Math.round((subTop + 0.26) * 100) / 100);
+        }
+
+        alignedTableRight = Math.max(alignedTableRight, Math.round((curX - gap) * 100) / 100);
+      }
+    }
+
+    // 2. Tidy horizontal overlaps & spacing per row in all remaining sections
     for (const sec of d.Sections) {
-      if (sec.Suppressed) continue;
+      if (sec.Suppressed || sec === colHdrSec || sec === primaryDetailSec) continue;
       const nonLines = sec.Items.filter(i => i.ObjectType !== 'Line').sort((a, b) => a.TopIn - b.TopIn || a.LeftIn - b.LeftIn);
       const rows: RdlTextboxModel[][] = [];
       for (const item of nonLines) {
@@ -2264,43 +2838,34 @@ export class App {
           }
           cursorX = it.LeftIn + it.WidthIn + gap;
         }
-        // Fit to printable page width if overflowing
-        const totalRight = cursorX - gap;
-        if (totalRight > maxPageW) {
-          const usable = maxPageW - leftMargin;
-          const totalItemsW = row.reduce((s, x) => s + x.WidthIn, 0);
-          const targetItemsW = Math.max(1, usable - gap * (row.length - 1));
-          const ratio = targetItemsW / Math.max(0.1, totalItemsW);
-          let x = leftMargin;
-          for (const it of row) {
-            it.LeftIn = Math.round(x * 100) / 100;
-            it.WidthIn = Math.max(0.35, Math.round(it.WidthIn * ratio * 100) / 100);
-            x += it.WidthIn + gap;
+      }
+
+      // Snap Group/Report Footer items to matching Detail columns above them
+      if (primaryDetailSec && (sec.Kind.includes('Footer') || sec.Name.toLowerCase().includes('footer'))) {
+        const detCols = primaryDetailSec.Items.filter(i => i.ObjectType !== 'Line');
+        for (const fItem of nonLines) {
+          if (fItem.ObjectType === 'Text' && /total/i.test(fItem.Value)) continue;
+          const fc = fItem.LeftIn + fItem.WidthIn / 2;
+          const match = detCols.find(dc => Math.abs((dc.LeftIn + dc.WidthIn / 2) - fc) <= 0.45);
+          if (match) {
+            fItem.LeftIn = match.LeftIn;
+            fItem.WidthIn = match.WidthIn;
+            fixedCount++;
           }
-          fixedCount += row.length;
         }
       }
     }
 
-    // 2. Snap Page Header column labels to Details columns directly below them
-    const detailSec = d.Sections.find(s => !s.Suppressed && (s.Kind === 'Detail' || s.Kind === 'Details'));
-    const hdrSecs = d.Sections.filter(s => !s.Suppressed && (s.Kind === 'PageHeader' || s.Name.toLowerCase().includes('page header')));
-    if (detailSec && hdrSecs.length > 0) {
-      const detailCols = detailSec.Items.filter(i => i.ObjectType !== 'Line').sort((a, b) => a.LeftIn - b.LeftIn);
-      const lastHdr = hdrSecs[hdrSecs.length - 1];
-      const hdrLabels = lastHdr.Items.filter(i => i.ObjectType !== 'Line');
-      for (const lbl of hdrLabels) {
-        const lblCenter = lbl.LeftIn + lbl.WidthIn / 2;
-        const match = detailCols.find(dc => Math.abs((dc.LeftIn + dc.WidthIn / 2) - lblCenter) <= 0.45);
-        if (match) {
-          lbl.LeftIn = match.LeftIn;
-          lbl.WidthIn = match.WidthIn;
-          fixedCount++;
-        }
+    // 3. Stretch horizontal divider lines cleanly across aligned table width
+    for (const sec of d.Sections) {
+      if (sec.Suppressed) continue;
+      for (const ln of sec.Items.filter(i => i.ObjectType === 'Line' && i.WidthIn >= 2.0)) {
+        ln.LeftIn = leftMargin;
+        ln.WidthIn = Math.round((alignedTableRight - leftMargin) * 100) / 100;
       }
     }
 
-    this.showToast(`Auto-Aligned & Tidied report (${fixedCount} adjustments, ${gap}" gap)`);
+    this.showToast(`Auto-Aligned columns & fixed overlaps (${fixedCount} adjustments, ${gap}" gap)`);
   }
 
   downloadLocalReport() {
@@ -2346,6 +2911,401 @@ export class App {
       },
       error: (err) => this.showToast(err?.error?.error || `Failed to export ${filename} (restart backend if needed)`)
     });
+  }
+
+  openNewFormulaNamePrompt() {
+    this.newFormulaNameInput = `Formula${(this.doc()?.FormulaFields?.length || 0) + 1}`;
+    this.showFormulaNameModal = true;
+  }
+
+  confirmFormulaName() {
+    const name = this.newFormulaNameInput.trim().replace(/^@+/, '').replace(/\s+/g, '_');
+    if (!name) return;
+    this.showFormulaNameModal = false;
+    this.openFormulaWorkshop(name, '');
+  }
+
+  matchesExplorerFilter(val: string): boolean {
+    const q = this.explorerFilter.trim().toLowerCase();
+    return !q || val.toLowerCase().includes(q);
+  }
+
+  getUsedReportFields(d: RdlDocumentModel): string[] {
+    const used = new Set<string>();
+    const allItems = d.Sections?.flatMap(s => s.Items || []) || d.Textboxes || [];
+    for (const it of allItems) {
+      if (it.ObjectType === 'Field' && it.Value) {
+        const clean = it.Value.replace(/^\{|\}$/g, '').trim();
+        if (clean && !clean.startsWith('@') && !clean.startsWith('#') && !clean.startsWith('?')) {
+          used.add(clean);
+        }
+      }
+    }
+    return Array.from(used);
+  }
+
+  getExplorerDbFields(d: RdlDocumentModel): { name: string; meta?: string; unused?: boolean }[] {
+    if (d.TtxFields && d.TtxFields.length > 0) {
+      return d.TtxFields.map(tf => ({
+        name: tf.Name,
+        meta: tf.DataType ? `${tf.DataType}${tf.Length ? `(${tf.Length})` : ''}` : undefined,
+        unused: !tf.IsUsedInReport
+      }));
+    }
+    return (d.AvailableFields || [])
+      .filter(f => f !== 'PrintDate' && f !== 'PageNofM' && !/^GroupName\s*\(/i.test(f))
+      .map(f => ({ name: f }));
+  }
+
+  getExplorerGroupNameFields(d: RdlDocumentModel): { label: string; expr: string }[] {
+    const out: { label: string; expr: string }[] = [];
+    const seen = new Set<string>();
+    for (const g of d.Groups || []) {
+      const expr = `GroupName (${g.FieldName})`;
+      if (!seen.has(expr)) {
+        seen.add(expr);
+        out.push({ label: `Group #${g.GroupNumber || out.length + 1}: ${g.FieldName}`, expr });
+      }
+    }
+    for (const f of d.AvailableFields || []) {
+      if (/^GroupName\s*\(/i.test(f) && !seen.has(f)) {
+        seen.add(f);
+        const short = f.replace(/^GroupName\s*\(\s*\{?|\}?\s*\)$/g, '');
+        out.push({ label: short, expr: f });
+      }
+    }
+    return out;
+  }
+
+  selectExplorerCategory(cat: 'db' | 'formula' | 'param' | 'running' | 'group' | 'special') {
+    this.explorerActiveCat = cat;
+    this.explorerSelected = null;
+  }
+
+  selectExplorerItem(kind: 'db' | 'formula' | 'param' | 'running' | 'group' | 'special', name: string, text?: string) {
+    this.explorerActiveCat = kind;
+    this.explorerSelected = { kind, name, text };
+  }
+
+  explorerInsertSelected() {
+    const sel = this.explorerSelected;
+    if (!sel) return;
+    if (sel.kind === 'db') this.insertField(sel.name);
+    else if (sel.kind === 'formula') this.insertFormulaField(sel.name);
+    else if (sel.kind === 'param') this.insertField('?' + sel.name);
+    else if (sel.kind === 'running') this.insertField('#' + sel.name);
+    else if (sel.kind === 'group') this.insertField(`GroupName (${sel.name})`);
+    else if (sel.kind === 'special') {
+      const sf = this.specialFields.find(s => s.name === sel.name);
+      if (sf) this.insertSpecialField(sf);
+    }
+  }
+
+  explorerNewForCategory() {
+    if (this.explorerActiveCat === 'param') this.openParamModal();
+    else if (this.explorerActiveCat === 'running') this.openRunningTotalModal();
+    else this.openNewFormulaNamePrompt();
+  }
+
+  explorerEditSelected() {
+    const sel = this.explorerSelected;
+    if (!sel) return;
+    if (sel.kind === 'formula') {
+      const ff = this.doc()?.FormulaFields?.find(f => f.Name === sel.name);
+      this.openFormulaWorkshop(sel.name, ff?.Text ?? sel.text ?? '');
+    } else if (sel.kind === 'param') {
+      this.openParamModal();
+    } else if (sel.kind === 'running') {
+      this.openRunningTotalModal();
+    }
+  }
+
+  explorerRenameSelected() {
+    const sel = this.explorerSelected;
+    const d = this.doc();
+    if (!sel || sel.kind !== 'formula' || !d?.FormulaFields) return;
+    const raw = prompt('Rename Formula Field:', sel.name);
+    const next = raw?.trim().replace(/^@+/, '').replace(/\s+/g, '_');
+    if (!next || next === sel.name) return;
+    const ff = d.FormulaFields.find(f => f.Name === sel.name);
+    if (ff) {
+      ff.Name = next;
+      this.explorerSelected = { kind: 'formula', name: next, text: ff.Text };
+      this.doc.set({ ...d });
+      this.toast.set(`Renamed formula to @${next}`);
+    }
+  }
+
+  explorerDeleteSelected() {
+    const sel = this.explorerSelected;
+    const d = this.doc();
+    if (!sel || !d) return;
+    if (sel.kind === 'formula' && d.FormulaFields) {
+      d.FormulaFields = d.FormulaFields.filter(f => f.Name !== sel.name);
+    } else if (sel.kind === 'param' && d.Parameters) {
+      d.Parameters = d.Parameters.filter(p => p.Name !== sel.name);
+    } else if (sel.kind === 'running' && d.RunningTotals) {
+      d.RunningTotals = d.RunningTotals.filter(r => r.Name !== sel.name);
+    } else {
+      return;
+    }
+    this.explorerSelected = null;
+    this.doc.set({ ...d });
+    this.toast.set(`Deleted ${sel.name}`);
+  }
+
+  openFormulaWorkshop(name: string, text: string) {
+    this.editingFormulaName = name.replace(/^@+/, '');
+    this.editingFormulaText = text || '';
+    this.formulaUndoStack = [];
+    this.formulaRedoStack = [];
+    this.formulaSyntaxResult = null;
+    this.formulaSaveErrorPrompt = false;
+    this.showFormulaWorkshop = true;
+  }
+
+  switchFormulaInEditor(name: string) {
+    const ff = this.doc()?.FormulaFields?.find(f => f.Name === name);
+    if (ff) this.openFormulaWorkshop(ff.Name, ff.Text);
+  }
+
+  private pushFormulaUndo() {
+    const cur = this.editingFormulaText || '';
+    if (this.formulaUndoStack[this.formulaUndoStack.length - 1] !== cur) {
+      this.formulaUndoStack.push(cur);
+      if (this.formulaUndoStack.length > 60) this.formulaUndoStack.shift();
+    }
+    this.formulaRedoStack = [];
+  }
+
+  onFormulaInput(newVal: string) {
+    this.pushFormulaUndo();
+    this.editingFormulaText = newVal;
+    this.formulaSyntaxResult = null;
+    this.formulaSaveErrorPrompt = false;
+  }
+
+  formulaUndo() {
+    if (!this.formulaUndoStack.length) return;
+    this.formulaRedoStack.push(this.editingFormulaText || '');
+    this.editingFormulaText = this.formulaUndoStack.pop()!;
+    this.formulaSyntaxResult = null;
+    this.formulaSaveErrorPrompt = false;
+  }
+
+  formulaRedo() {
+    if (!this.formulaRedoStack.length) return;
+    this.formulaUndoStack.push(this.editingFormulaText || '');
+    this.editingFormulaText = this.formulaRedoStack.pop()!;
+    this.formulaSyntaxResult = null;
+    this.formulaSaveErrorPrompt = false;
+  }
+
+  onFormulaKeyDown(ev: KeyboardEvent) {
+    const mod = ev.ctrlKey || ev.metaKey;
+    if (!mod) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'z' && !ev.shiftKey) {
+      ev.preventDefault();
+      this.formulaUndo();
+    } else if (k === 'y' || (k === 'z' && ev.shiftKey)) {
+      ev.preventDefault();
+      this.formulaRedo();
+    }
+  }
+
+  syncFormulaScroll(ev: Event) {
+    const ta = ev.target as HTMLTextAreaElement;
+    const pre = document.getElementById('crystalFormulaHighlight');
+    if (pre) {
+      pre.scrollTop = ta.scrollTop;
+      pre.scrollLeft = ta.scrollLeft;
+    }
+  }
+
+  highlightCrystalFormula(text: string): SafeHtml {
+    const src = text || '';
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const tokenRe = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\{[^{}]+\})|\b(if|then|else|and|or|not|select|case|default|local|shared|global|whileprintingrecords|whilereadingrecords|beforereadingrecords|true|false|stringvar|numbervar|datevar|currencyvar|booleanvar)\b|\b(Abs|Round|Truncate|Remainder|Int|Ceiling|Floor|Sqr|Sum|Count|DistinctCount|Average|Maximum|Minimum|PV|FV|PMT|Trim|LTrim|RTrim|UpperCase|LowerCase|ProperCase|Left|Right|Mid|Len|InStr|Replace|CurrentDate|CurrentTime|Year|Month|Day|MonthName|DateAdd|DateDiff|YearToDate|MonthToDate|LastFullMonth|LastFullWeek|MakeArray|UBound|ToText|ToNumber|ToWords|CDate|CStr|Val|IIF|Switch|Choose|EvaluateAfter|PageNumber|TotalPageCount|RecordNumber|GroupNumber|OnFirstRecord|OnLastRecord|Previous|Next|IsNull)\b|\b(\d+(?:\.\d+)?)\b/gi;
+    let out = '';
+    let last = 0;
+    let m: RegExpExecArray | null;
+    while ((m = tokenRe.exec(src)) !== null) {
+      if (m.index > last) out += esc(src.slice(last, m.index));
+      const val = esc(m[0]);
+      if (m[1]) out += `<span style="color:#b45309;">${val}</span>`;
+      else if (m[2]) out += `<span style="color:#0f766e;font-weight:600;">${val}</span>`;
+      else if (m[3]) out += `<span style="color:#7c3aed;font-weight:700;">${val}</span>`;
+      else if (m[4]) out += `<span style="color:#2563eb;font-weight:700;">${val}</span>`;
+      else if (m[5]) out += `<span style="color:#4338ca;">${val}</span>`;
+      last = tokenRe.lastIndex;
+    }
+    if (last < src.length) out += esc(src.slice(last));
+    if (src.endsWith('\n')) out += ' ';
+    return this.sanitizer.bypassSecurityTrustHtml(out);
+  }
+
+  appendToFormulaEditor(snippet: string) {
+    this.pushFormulaUndo();
+    const ta = document.getElementById('crystalFormulaTextarea') as HTMLTextAreaElement | null;
+    const cur = this.editingFormulaText || '';
+    const hasSel = !!(ta && typeof ta.selectionStart === 'number' && ta.selectionEnd > ta.selectionStart);
+    const selected = hasSel && ta ? cur.slice(ta.selectionStart, ta.selectionEnd).trim() : '';
+
+    let resolved = snippet;
+    let cursorOffset: number | null = null;
+
+    if (snippet.includes('{Field}')) {
+      if (selected) {
+        resolved = snippet.replace(/\s*\(\{Field\}/, `(${selected}`).replace(/\{Field\}/g, selected);
+      } else {
+        // Insert function with empty placeholder and place cursor right inside ()
+        const normalized = snippet.replace(/\s+\(/, '(');
+        const idx = normalized.indexOf('{Field}');
+        resolved = normalized.replace(/\{Field\}/g, '');
+        cursorOffset = idx;
+      }
+    } else if (snippet.includes('(') && snippet.includes(')')) {
+      // e.g. Remainder (x, y) -> Remainder(, ) with cursor after '('
+      const normalized = snippet.replace(/\s+\(/, '(');
+      const openIdx = normalized.indexOf('(');
+      if (normalized === 'Remainder(x, y)') {
+        resolved = 'Remainder(, )';
+        cursorOffset = openIdx + 1;
+      } else if (normalized.startsWith('PV(') || normalized.startsWith('FV(') || normalized.startsWith('PMT(')) {
+        resolved = `${normalized.slice(0, openIdx + 1)})`;
+        cursorOffset = openIdx + 1;
+      }
+    }
+
+    if (ta && typeof ta.selectionStart === 'number') {
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      const prefix = start > 0 && !/\s|\(|,/.test(cur[start - 1]) ? ' ' : '';
+      this.editingFormulaText = cur.slice(0, start) + prefix + resolved + cur.slice(end);
+      setTimeout(() => {
+        ta.focus();
+        const base = start + prefix.length;
+        const pos = cursorOffset !== null ? base + cursorOffset : base + resolved.length;
+        ta.setSelectionRange(pos, pos);
+      });
+    } else {
+      this.editingFormulaText = cur ? `${cur} ${resolved}` : resolved;
+    }
+    this.formulaSyntaxResult = null;
+    this.formulaSaveErrorPrompt = false;
+  }
+
+  validateCrystalFormula(expr: string): { ok: boolean; message: string } {
+    const text = (expr || '').trim();
+    if (!text) return { ok: false, message: 'Formula cannot be empty.' };
+
+    // 1. Balanced parentheses, braces, and quotes
+    let paren = 0;
+    let brace = 0;
+    let inDouble = false;
+    let inSingle = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch === '"' && !inSingle) inDouble = !inDouble;
+      else if (ch === "'" && !inDouble) inSingle = !inSingle;
+      else if (!inDouble && !inSingle) {
+        if (ch === '(') paren++;
+        else if (ch === ')') paren--;
+        else if (ch === '{') brace++;
+        else if (ch === '}') brace--;
+        if (paren < 0) return { ok: false, message: 'Unmatched closing parenthesis ")".' };
+        if (brace < 0) return { ok: false, message: 'Unmatched closing brace "}".' };
+      }
+    }
+    if (inDouble || inSingle) return { ok: false, message: 'Unterminated string literal (missing quote).' };
+    if (paren !== 0) return { ok: false, message: 'Unclosed parenthesis "(".' };
+    if (brace !== 0) return { ok: false, message: 'Unclosed field brace "{".' };
+
+    // 2. Check {Field} references against report fields
+    const d = this.doc();
+    if (d) {
+      const validFields = new Set(
+        (d.TtxFields?.length ? d.TtxFields.map(t => t.Name) : d.AvailableFields).map(f => f.toLowerCase())
+      );
+      const validFormulas = new Set((d.FormulaFields || []).map(ff => '@' + ff.Name.toLowerCase()));
+      const matches = text.match(/\{([^}]+)\}/g) || [];
+      for (const m of matches) {
+        const inner = m.slice(1, -1).trim();
+        if (inner.startsWith('@')) {
+          if (!validFormulas.has(inner.toLowerCase())) {
+            return { ok: false, message: `Unknown formula reference ${m}.` };
+          }
+          continue;
+        }
+        const fieldName = inner.includes('.') ? inner.split('.').pop()!.trim() : inner;
+        if (!inner.startsWith('?') && !inner.startsWith('#') && validFields.size > 0 && !validFields.has(fieldName.toLowerCase())) {
+          return { ok: false, message: `Field "${fieldName}" does not exist in this report.` };
+        }
+      }
+    }
+
+    // 3. Check if..then structure
+    if (/\bif\b/i.test(text) && !/\bthen\b/i.test(text)) {
+      return { ok: false, message: 'Missing "then" keyword after "if".' };
+    }
+
+    // 4. Reject bare gibberish identifier that isn't a number, string, field, or known keyword/function
+    const knownSingle = /^(currentdate|currenttime|pagenumber|totalpagecount|recordnumber|groupnumber|true|false|null)$/i;
+    if (/^[a-z_][a-z0-9_]*$/i.test(text) && !knownSingle.test(text)) {
+      return { ok: false, message: `Unknown identifier "${text}". Wrap text in quotes ("...") or fields in braces ({...}).` };
+    }
+
+    return { ok: true, message: 'No errors found.' };
+  }
+
+  checkFormulaSyntax() {
+    this.formulaSyntaxResult = this.validateCrystalFormula(this.editingFormulaText);
+  }
+
+  saveFormulaWorkshop(forceSave = false) {
+    const check = this.validateCrystalFormula(this.editingFormulaText);
+    this.formulaSyntaxResult = check;
+    if (!check.ok && !forceSave) {
+      this.formulaSaveErrorPrompt = true;
+      return;
+    }
+
+    const d = this.doc();
+    if (!d) return;
+    this.pushUndoSnapshot();
+    d.FormulaFields = d.FormulaFields || [];
+    const existing = d.FormulaFields.find(f => f.Name.toLowerCase() === this.editingFormulaName.toLowerCase());
+    if (existing) {
+      existing.Text = this.editingFormulaText;
+    } else {
+      d.FormulaFields.push({ Name: this.editingFormulaName, Text: this.editingFormulaText });
+    }
+    this.formulaSaveErrorPrompt = false;
+    this.showFormulaWorkshop = false;
+    this.showToast(`Saved formula @${this.editingFormulaName}${check.ok ? '' : ' (with warning)'}`);
+  }
+
+  insertFormulaField(name: string) {
+    const d = this.doc();
+    if (!d) return;
+    const sec = this.selectedSection() ?? d.Sections.find(s => !s.Suppressed && (s.Kind === 'Detail' || s.Kind === 'Details')) ?? d.Sections[0];
+    if (!sec) return;
+    this.pushUndoSnapshot();
+    const clean = name.replace(/^@+/, '');
+    const item: RdlTextboxModel = {
+      Name: `Formula_${clean}_${Date.now().toString().slice(-3)}`,
+      ObjectType: 'Formula',
+      SectionName: sec.Name,
+      LeftIn: 0.25, TopIn: 0.05, WidthIn: 1.4, HeightIn: 0.22,
+      Value: `{@${clean}}`,
+      FontFamily: 'Arial', FontSize: '9pt', FontWeight: 'Normal', FontStyle: 'Normal',
+      Color: '#0F172A', BackgroundColor: 'Transparent', BorderStyle: 'None', TextAlign: 'Left', Hidden: false
+    };
+    sec.Items.push(item);
+    d.Textboxes.push(item);
+    this.selectTextbox(item, sec);
+    this.showToast(`Inserted {@${clean}} into ${sec.Name}`);
   }
 
   private openPdfModal(blob: Blob, title: string) {
